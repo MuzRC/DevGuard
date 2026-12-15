@@ -124,8 +124,7 @@ class GuardPrefs(context: Context) {
         val existing = getLogsRaw().toMutableList()
         existing.add(0, "$now|||$message")
         val trimmed = existing.take(MAX_LOGS)
-        prefs.edit().putString(KEY_ACTIVITY_LOGS, trimmed.joinToString("
-")).apply()
+        prefs.edit().putString(KEY_ACTIVITY_LOGS, trimmed.joinToString("\n")).apply()
     }
 
     fun getLogs(): List<ActivityLogEntry> {
@@ -146,8 +145,7 @@ class GuardPrefs(context: Context) {
     private fun getLogsRaw(): List<String> {
         val raw = prefs.getString(KEY_ACTIVITY_LOGS, "") ?: ""
         if (raw.isBlank()) return emptyList()
-        return raw.split("
-").filter { it.isNotBlank() }
+        return raw.split("\n").filter { it.isNotBlank() }
     }
 
     companion object {

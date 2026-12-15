@@ -91,15 +91,15 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - Penguncian spesifikasi ciri skrin utama: Kad Status 3-Indikator, Senarai App Bank (Mod Biasa ADB sahaja / Mod Ketat ADB + Developer Options), Penampan Masa On-Balik (Re-enable Delay), Quick Settings Tile, Mini Log Aktiviti, dan Butang Semak Update dari GitHub (version.json).
    - Semakan fail asal repo (PANDUAN_HANDOFF_AI.txt & README.md). README.md kekal tidak diubah.
    - [FASA 1] Penjanaan struktur asas projek Android (Gradle 8.13, AGP 8.7.3, Kotlin 2.0.21, Jetpack Compose BOM 2024.12.01), AndroidManifest.xml, sumber XML/ikon vektor, dan pengemaskinian PANDUAN_HANDOFF_AI.txt.
-   - [FASA 2] Penjanaan kesemua 10 fail kod sumber Kotlin di bawah app/src/main/java/com/muzrc/devguard/ (MainActivity.kt, GuardPrefs.kt, DevGuardAccessibilityService.kt, DevGuardTileService.kt, AdbHelper.kt, AppCatalogHelper.kt, UpdateChecker.kt, Color.kt, Theme.kt, Type.kt) dan kemaskini PANDUAN_HANDOFF_AI.txt.
-   - [FASA 3] Penjanaan workflow GitHub Actions (.github/workflows/build-apk.yml) bagi auto-versioning ikut jumlah commit, jana release notes menggunakan Gemini API, kompilasi Release APK Kotlin/Compose (Gradle 8.13 & JDK 17), zipalign & tandatangan APK (apksigner), terbit GitHub Release, kemaskini version.json automatik, dan simpan APK ke Artifacts.
-   - Kemaskini PANDUAN_HANDOFF_AI.txt (struktur tree dikemaskini kepada 21 direktori, 31 fail).
+   - [FASA 2] Penjanaan kesemua 10 fail kod sumber Kotlin di bawah app/src/main/java/com/muzrc/devguard/ dan kemaskini PANDUAN_HANDOFF_AI.txt.
+   - [FASA 3] Penjanaan workflow GitHub Actions (.github/workflows/build-apk.yml) dan kemaskini PANDUAN_HANDOFF_AI.txt.
+   - [PEMBAIKAN 1] Membaiki ralat sintaks aksara pemisah baris (\n) dalam MainActivity.kt (kad info kemas kini GitHub) dan GuardPrefs.kt (joinToString & split untuk mini log aktiviti) selepas semakan fail sebenar daripada pengguna. Struktur fail kekal 21 direktori, 31 fail.
 
 2. SEDANG DILAKSANAKAN:
-   - Mengekstrak DevGuard_Fasa3.zip ke folder repo ~/DevGuard di Termux dan membuat commit/push ke cabang main bagi mencetuskan binaan Release APK pertama di GitHub Actions.
+   - Mengekstrak DevGuard_Fix1.zip ke folder repo ~/DevGuard di Termux dan membuat commit/push ke cabang main bagi membina Release APK di GitHub Actions.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - Memantau log binaan GitHub Actions pertama dan membaiki sebarang ralat kompilasi sekiranya ada.
+   - Memantau log binaan GitHub Actions bagi memastikan kompilasi Release APK, zipalign, apksigner, GitHub Release, dan kemaskini version.json berjaya sepenuhnya.
    - Memuat turun serta memasang DevGuard-v1.0.x-signed.apk pada telefon.
    - Memberikan izin sekali sahaja melalui ADB (adb shell pm grant com.muzrc.devguard android.permission.WRITE_SECURE_SETTINGS), membenarkan Restricted Settings (Android 13+), dan mengaktifkan Accessibility Service.
    - Ujian lapangan bersama aplikasi perbankan pilihan serta ujian butang Semak Update dari GitHub.

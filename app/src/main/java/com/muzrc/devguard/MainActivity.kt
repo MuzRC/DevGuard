@@ -1122,10 +1122,8 @@ private fun GitHubUpdateCard(
             }
 
             Text(
-                text = "Versi Semasa: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})
-" +
-                    "Repositori: github.com/${BuildConfig.GITHUB_REPO}
-" +
+                text = "Versi Semasa: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n" +
+                    "Repositori: github.com/${BuildConfig.GITHUB_REPO}\n" +
                     "Dibangunkan oleh: ${BuildConfig.CREATOR_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
