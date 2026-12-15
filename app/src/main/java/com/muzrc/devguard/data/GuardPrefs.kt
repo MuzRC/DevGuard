@@ -6,23 +6,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class GuardMode(val label: String, val shortDesc: String) {
-    ADB_ONLY(
-        label = "Mod Biasa",
-        shortDesc = "Matikan USB Debugging sahaja"
-    ),
-    ADB_AND_DEV(
-        label = "Mod Ketat",
-        shortDesc = "Matikan USB Debugging + Developer Options"
-    );
-
-    companion object {
-        fun fromName(value: String?): GuardMode {
-            return entries.firstOrNull { it.name == value } ?: ADB_ONLY
-        }
-    }
-}
-
 data class ActivityLogEntry(
     val timestamp: String,
     val message: String
@@ -41,10 +24,6 @@ class GuardPrefs(context: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
-    var isMasterEnabled: Boolean
-        get() = prefs.getBoolean(KEY_MASTER_ENABLED, true)
-        set(value) = prefs.edit().putBoolean(KEY_MASTER_ENABLED, value).apply()
-
     var delaySeconds: Int
         get() = prefs.getInt(KEY_DELAY_SECONDS, 10)
         set(value) = prefs.edit().putInt(KEY_DELAY_SECONDS, value.coerceIn(0, 60)).apply()
@@ -61,51 +40,35 @@ class GuardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_SAVED_ADB_ON, false)
         set(value) = prefs.edit().putBoolean(KEY_SAVED_ADB_ON, value).apply()
 
-    var savedDevWasOn: Boolean
-        get() = prefs.getBoolean(KEY_SAVED_DEV_ON, false)
-        set(value) = prefs.edit().putBoolean(KEY_SAVED_DEV_ON, value).apply()
+    var savedWifiAdbWasOn: Boolean
+        get() = prefs.getBoolean(KEY_SAVED_WIFI_ADB_ON, false)
+        set(value) = prefs.edit().putBoolean(KEY_SAVED_WIFI_ADB_ON, value).apply()
 
     var pendingRestoreAtMillis: Long
         get() = prefs.getLong(KEY_PENDING_RESTORE_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_PENDING_RESTORE_AT, value).apply()
 
-    fun getWatchedApps(): Map<String, GuardMode> {
+    fun getWatchedPackages(): Set<String> {
         val rawSet = prefs.getStringSet(KEY_WATCHED_APPS, emptySet()) ?: emptySet()
-        val result = LinkedHashMap<String, GuardMode>()
+        val result = LinkedHashSet<String>()
         for (entry in rawSet) {
             val idx = entry.indexOf('|')
-            if (idx > 0) {
-                val pkg = entry.substring(0, idx)
-                val mode = GuardMode.fromName(entry.substring(idx + 1))
-                result[pkg] = mode
-            } else if (entry.isNotBlank()) {
-                result[entry] = GuardMode.ADB_ONLY
+            val pkg = if (idx > 0) entry.substring(0, idx) else entry
+            if (pkg.isNotBlank()) {
+                result.add(pkg)
             }
         }
         return result
     }
 
-    fun setAppWatched(packageName: String, watched: Boolean, mode: GuardMode = GuardMode.ADB_ONLY) {
-        val current = getWatchedApps().toMutableMap()
+    fun setAppWatched(packageName: String, watched: Boolean) {
+        val current = getWatchedPackages().toMutableSet()
         if (watched) {
-            current[packageName] = current[packageName] ?: mode
+            current.add(packageName)
         } else {
             current.remove(packageName)
         }
-        saveWatchedApps(current)
-    }
-
-    fun setAppGuardMode(packageName: String, mode: GuardMode) {
-        val current = getWatchedApps().toMutableMap()
-        if (current.containsKey(packageName)) {
-            current[packageName] = mode
-            saveWatchedApps(current)
-        }
-    }
-
-    private fun saveWatchedApps(map: Map<String, GuardMode>) {
-        val encoded = map.entries.map { "${it.key}|${it.value.name}" }.toSet()
-        prefs.edit().putStringSet(KEY_WATCHED_APPS, encoded).apply()
+        prefs.edit().putStringSet(KEY_WATCHED_APPS, current).apply()
     }
 
     fun clearBankSession() {
@@ -113,7 +76,7 @@ class GuardPrefs(context: Context) {
             .putBoolean(KEY_IS_IN_BANK, false)
             .remove(KEY_ACTIVE_BANK_PKG)
             .putBoolean(KEY_SAVED_ADB_ON, false)
-            .putBoolean(KEY_SAVED_DEV_ON, false)
+            .putBoolean(KEY_SAVED_WIFI_ADB_ON, false)
             .putLong(KEY_PENDING_RESTORE_AT, 0L)
             .apply()
     }
@@ -150,13 +113,12 @@ class GuardPrefs(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "devguard_prefs"
-        private const val KEY_MASTER_ENABLED = "master_enabled"
         private const val KEY_DELAY_SECONDS = "delay_seconds"
         private const val KEY_WATCHED_APPS = "watched_apps_v1"
         private const val KEY_IS_IN_BANK = "is_in_bank_session"
         private const val KEY_ACTIVE_BANK_PKG = "active_bank_pkg"
         private const val KEY_SAVED_ADB_ON = "saved_adb_was_on"
-        private const val KEY_SAVED_DEV_ON = "saved_dev_was_on"
+        private const val KEY_SAVED_WIFI_ADB_ON = "saved_wifi_adb_was_on"
         private const val KEY_PENDING_RESTORE_AT = "pending_restore_at"
         private const val KEY_ACTIVITY_LOGS = "activity_logs_v1"
         private const val MAX_LOGS = 15

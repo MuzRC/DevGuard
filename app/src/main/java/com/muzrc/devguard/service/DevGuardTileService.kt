@@ -27,11 +27,10 @@ class DevGuardTileService : TileService() {
         val currentAdb = AdbHelper.isAdbEnabled(this)
         val nextAdb = !currentAdb
 
-        if (nextAdb && !AdbHelper.isDevOptionsEnabled(this)) {
-            AdbHelper.setDevOptionsEnabled(this, true)
-        }
-
         val changed = AdbHelper.setAdbEnabled(this, nextAdb)
+        if (!nextAdb && AdbHelper.isWifiAdbEnabled(this)) {
+            AdbHelper.setWifiAdbEnabled(this, false)
+        }
         if (changed) {
             GuardPrefs(this).appendLog(
                 if (nextAdb) "Quick Tile → USB Debugging ON"
@@ -45,6 +44,7 @@ class DevGuardTileService : TileService() {
         val tile = qsTile ?: return
         val hasPerm = AdbHelper.hasSecureSettingsPermission(this)
         val adbOn = AdbHelper.isAdbEnabled(this)
+        val wifiAdbOn = AdbHelper.isWifiAdbEnabled(this)
 
         tile.label = "DevGuard ADB"
         if (!hasPerm) {
@@ -52,7 +52,7 @@ class DevGuardTileService : TileService() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.subtitle = "Perlu Izin"
             }
-        } else if (adbOn) {
+        } else if (adbOn || wifiAdbOn) {
             tile.state = Tile.STATE_ACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.subtitle = "ADB AKTIF"

@@ -44,10 +44,11 @@ Arahan ini dilarang dipadam."
 │           │       └── muzrc
 │           │           └── devguard
 │           │               ├── MainActivity.kt
+│           │               ├── SafeLaunchActivity.kt
 │           │               ├── data
 │           │               │   └── GuardPrefs.kt
 │           │               ├── service
-│           │               │   ├── DevGuardAccessibilityService.kt
+│           │               │   ├── BankSessionMonitorService.kt
 │           │               │   └── DevGuardTileService.kt
 │           │               ├── ui
 │           │               │   └── theme
@@ -57,6 +58,7 @@ Arahan ini dilarang dipadam."
 │           │               └── util
 │           │                   ├── AdbHelper.kt
 │           │                   ├── AppCatalogHelper.kt
+│           │                   ├── ShortcutHelper.kt
 │           │                   └── UpdateChecker.kt
 │           └── res
 │               ├── drawable
@@ -70,7 +72,6 @@ Arahan ini dilarang dipadam."
 │               │   ├── strings.xml
 │               │   └── themes.xml
 │               └── xml
-│                   ├── accessibility_service_config.xml
 │                   ├── backup_rules.xml
 │                   └── data_extraction_rules.xml
 ├── build.gradle.kts
@@ -78,9 +79,10 @@ Arahan ini dilarang dipadam."
 │   └── wrapper
 │       └── gradle-wrapper.properties
 ├── gradle.properties
-└── settings.gradle.kts
+├── settings.gradle.kts
+└── version.json
 
-21 directories, 31 files
+21 directories, 33 files
 
 ================================================================================
 REKOD STATUS KERJA PROJEK DEVGUARD
@@ -88,19 +90,22 @@ REKOD STATUS KERJA PROJEK DEVGUARD
 1. SUDAH DILAKSANAKAN:
    - Penetapan nama aplikasi DevGuard (com.muzrc.devguard) & repo GitHub MuzRC/DevGuard.
    - Pengesahan 5 Repository Secrets di GitHub Actions (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, STORE_PASSWORD).
-   - Penguncian spesifikasi ciri skrin utama: Kad Status 3-Indikator, Senarai App Bank (Mod Biasa ADB sahaja / Mod Ketat ADB + Developer Options), Penampan Masa On-Balik (Re-enable Delay), Quick Settings Tile, Mini Log Aktiviti, dan Butang Semak Update dari GitHub (version.json).
-   - Semakan fail asal repo (PANDUAN_HANDOFF_AI.txt & README.md). README.md kekal tidak diubah.
-   - [FASA 1] Penjanaan struktur asas projek Android (Gradle 8.13, AGP 8.7.3, Kotlin 2.0.21, Jetpack Compose BOM 2024.12.01), AndroidManifest.xml, sumber XML/ikon vektor, dan pengemaskinian PANDUAN_HANDOFF_AI.txt.
-   - [FASA 2] Penjanaan kesemua 10 fail kod sumber Kotlin di bawah app/src/main/java/com/muzrc/devguard/ dan kemaskini PANDUAN_HANDOFF_AI.txt.
-   - [FASA 3] Penjanaan workflow GitHub Actions (.github/workflows/build-apk.yml) dan kemaskini PANDUAN_HANDOFF_AI.txt.
-   - [PEMBAIKAN 1] Membaiki ralat sintaks aksara pemisah baris (\n) dalam MainActivity.kt (kad info kemas kini GitHub) dan GuardPrefs.kt (joinToString & split untuk mini log aktiviti) selepas semakan fail sebenar daripada pengguna. Struktur fail kekal 21 direktori, 31 fail.
+   - [FASA 1] Struktur asas projek Android (Gradle 8.13, AGP 8.7.3, Kotlin 2.0.21, Jetpack Compose BOM 2024.12.01).
+   - [FASA 2] Penjanaan kod sumber Kotlin awal dan [FASA 3] workflow GitHub Actions (.github/workflows/build-apk.yml).
+   - [PEMBAIKAN 1] Membaiki ralat sintaks baris baharu pada MainActivity.kt & GuardPrefs.kt sehingga binaan APK pertama berjaya.
+   - Ujian lapangan bersama MAE mengesahkan MAE menyekat AccessibilityService dan race condition debugging, tetapi melepaskan Developer Options selagi USB/Wireless Debugging dimatikan.
+   - [ROMBAKAN V2 — PILIHAN 1] Membuang sepenuhnya AccessibilityService (padam DevGuardAccessibilityService.kt & accessibility_service_config.xml) dan melaksanakan seni bina Safe Launcher + Pin Home Shortcut + Auto-ON via Usage Access + Notifikasi 1-Tap:
+     * Tambah SafeLaunchActivity.kt (aktiviti lutsinar: matikan USB & Wireless ADB dahulu, sahkan OFF, lancarkan bank, mula servis pemantau).
+     * Tambah BankSessionMonitorService.kt (ForegroundService specialUse: notifikasi 1-Tap 'ON Balik Sekarang' + pemantauan UsageStatsManager & kiraan detik anti-tendang).
+     * Tambah ShortcutHelper.kt (cipta ikon bertanda perisai & pin shortcut ke Home Screen).
+     * Kemaskini AndroidManifest.xml, strings.xml, themes.xml, GuardPrefs.kt, AdbHelper.kt, DevGuardTileService.kt, dan MainActivity.kt (tanpa ulang fail yang tidak berubah).
+     * Kemaskini struktur tree terkunci (21 direktori, 33 fail termasuk version.json daripada GitHub Actions).
 
 2. SEDANG DILAKSANAKAN:
-   - Mengekstrak DevGuard_Fix1.zip ke folder repo ~/DevGuard di Termux dan membuat commit/push ke cabang main bagi membina Release APK di GitHub Actions.
+   - Memadam 2 fail lama AccessibilityService, mengekstrak DevGuard_Rombakan_v2.zip ke ~/DevGuard di Termux, dan membuat commit/push dengan rebase ke GitHub Actions.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - Memantau log binaan GitHub Actions bagi memastikan kompilasi Release APK, zipalign, apksigner, GitHub Release, dan kemaskini version.json berjaya sepenuhnya.
-   - Memuat turun serta memasang DevGuard-v1.0.x-signed.apk pada telefon.
-   - Memberikan izin sekali sahaja melalui ADB (adb shell pm grant com.muzrc.devguard android.permission.WRITE_SECURE_SETTINGS), membenarkan Restricted Settings (Android 13+), dan mengaktifkan Accessibility Service.
-   - Ujian lapangan bersama aplikasi perbankan pilihan serta ujian butang Semak Update dari GitHub.
+   - Memasang APK baharu (v1.0.x) daripada GitHub Releases / butang Semak Update dalam app.
+   - Memberikan izin Usage Access (dalam Settings > Usage Access) serta memastikan izin WRITE_SECURE_SETTINGS kekal sah.
+   - Pin shortcut 'MAE • Safe' ke Home Screen dan jalankan ujian buka MAE, beralih sekejap, dan sahkan USB Debugging hidup balik secara automatik atau melalui butang notifikasi 1-Tap.
 ================================================================================

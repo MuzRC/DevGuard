@@ -2,5 +2,4 @@
 <resources>
     <string name="app_name">DevGuard</string>
     <string name="qs_tile_label">DevGuard ADB</string>
-    <string name="accessibility_service_description">Memantau pertukaran aplikasi aktif bagi menghentikan sementara USB Debugging semasa aplikasi pilihan dibuka dan menghidupkannya semula selepas ditutup. Tidak membaca kandungan atau kata laluan skrin.</string>
 </resources>

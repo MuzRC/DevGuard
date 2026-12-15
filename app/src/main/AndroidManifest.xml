@@ -4,6 +4,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -36,17 +41,26 @@
             </intent-filter>
         </activity>
 
-        <service
-            android:name=".service.DevGuardAccessibilityService"
+        <activity
+            android:name=".SafeLaunchActivity"
+            android:excludeFromRecents="true"
             android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.DevGuard.Translucent">
             <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
+                <action android:name="com.muzrc.devguard.ACTION_SAFE_LAUNCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
+        </activity>
+
+        <service
+            android:name=".service.BankSessionMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Memantau sesi aplikasi pilihan untuk menghidupkan semula USB Debugging secara automatik selepas selesai digunakan." />
         </service>
 
         <service

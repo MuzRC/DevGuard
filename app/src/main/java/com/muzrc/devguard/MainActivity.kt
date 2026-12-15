@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -46,6 +44,9 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
@@ -102,9 +103,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.muzrc.devguard.data.ActivityLogEntry
-import com.muzrc.devguard.data.GuardMode
 import com.muzrc.devguard.data.GuardPrefs
-import com.muzrc.devguard.service.DevGuardAccessibilityService
+import com.muzrc.devguard.service.BankSessionMonitorService
 import com.muzrc.devguard.ui.theme.Amber400
 import com.muzrc.devguard.ui.theme.DevGuardTheme
 import com.muzrc.devguard.ui.theme.Emerald400
@@ -112,6 +112,7 @@ import com.muzrc.devguard.ui.theme.Rose400
 import com.muzrc.devguard.util.AdbHelper
 import com.muzrc.devguard.util.AppCatalogHelper
 import com.muzrc.devguard.util.InstalledAppItem
+import com.muzrc.devguard.util.ShortcutHelper
 import com.muzrc.devguard.util.UpdateCheckResult
 import com.muzrc.devguard.util.UpdateChecker
 import kotlinx.coroutines.Dispatchers
@@ -141,17 +142,17 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
     val prefs = remember { GuardPrefs(context) }
     val coroutineScope = rememberCoroutineScope()
 
-    var masterEnabled by remember { mutableStateOf(prefs.isMasterEnabled) }
     var delaySeconds by remember { mutableIntStateOf(prefs.delaySeconds) }
-    var watchedApps by remember { mutableStateOf(prefs.getWatchedApps()) }
+    var watchedPackages by remember { mutableStateOf(prefs.getWatchedPackages()) }
     var logs by remember { mutableStateOf(prefs.getLogs()) }
     var isInBankSession by remember { mutableStateOf(prefs.isInBankSession) }
     var activeBankPkg by remember { mutableStateOf(prefs.activeBankPackage) }
 
     var hasSecurePerm by remember { mutableStateOf(AdbHelper.hasSecureSettingsPermission(context)) }
+    var hasUsagePerm by remember { mutableStateOf(AdbHelper.hasUsageStatsPermission(context)) }
     var adbEnabled by remember { mutableStateOf(AdbHelper.isAdbEnabled(context)) }
+    var wifiAdbEnabled by remember { mutableStateOf(AdbHelper.isWifiAdbEnabled(context)) }
     var devOptionsEnabled by remember { mutableStateOf(AdbHelper.isDevOptionsEnabled(context)) }
-    var accessibilityEnabled by remember { mutableStateOf(AdbHelper.isAccessibilityServiceEnabled(context)) }
     var hasNotifPerm by remember { mutableStateOf(hasNotificationPermission(context)) }
 
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
@@ -170,13 +171,13 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
 
     fun refreshSystemStatus() {
         hasSecurePerm = AdbHelper.hasSecureSettingsPermission(context)
+        hasUsagePerm = AdbHelper.hasUsageStatsPermission(context)
         adbEnabled = AdbHelper.isAdbEnabled(context)
+        wifiAdbEnabled = AdbHelper.isWifiAdbEnabled(context)
         devOptionsEnabled = AdbHelper.isDevOptionsEnabled(context)
-        accessibilityEnabled = AdbHelper.isAccessibilityServiceEnabled(context)
         hasNotifPerm = hasNotificationPermission(context)
-        masterEnabled = prefs.isMasterEnabled
         delaySeconds = prefs.delaySeconds
-        watchedApps = prefs.getWatchedApps()
+        watchedPackages = prefs.getWatchedPackages()
         logs = prefs.getLogs()
         isInBankSession = prefs.isInBankSession
         activeBankPkg = prefs.activeBankPackage
@@ -206,16 +207,16 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
         }
         installedApps = apps
         loadingApps = false
-        if (prefs.getWatchedApps().isNotEmpty()) {
+        if (prefs.getWatchedPackages().isNotEmpty()) {
             selectedTab = AppFilterTab.SELECTED
         }
     }
 
-    val filteredApps = remember(installedApps, watchedApps, searchQuery, selectedTab) {
+    val filteredApps = remember(installedApps, watchedPackages, searchQuery, selectedTab) {
         val q = searchQuery.trim().lowercase()
         installedApps.filter { app ->
             val matchesTab = when (selectedTab) {
-                AppFilterTab.SELECTED -> watchedApps.containsKey(app.packageName)
+                AppFilterTab.SELECTED -> app.packageName in watchedPackages
                 AppFilterTab.ALL -> true
             }
             val matchesQuery = q.isEmpty() ||
@@ -223,7 +224,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                 app.packageName.lowercase().contains(q)
             matchesTab && matchesQuery
         }.sortedWith(
-            compareByDescending<InstalledAppItem> { watchedApps.containsKey(it.packageName) }
+            compareByDescending<InstalledAppItem> { it.packageName in watchedPackages }
                 .thenByDescending { it.isRecommendedBank }
                 .thenBy { it.label.lowercase() }
         )
@@ -248,7 +249,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME} • Auto-Pause ADB",
+                                text = "v${BuildConfig.VERSION_NAME} • Safe Launcher (Tanpa Accessibility)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -279,49 +280,34 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Master Guard Switch Card
-            item(key = "master_card") {
-                MasterGuardCard(
-                    enabled = masterEnabled,
-                    watchedCount = watchedApps.size,
+            // 1. Safe Launcher Hero & Active Session Banner
+            item(key = "hero_card") {
+                SafeLauncherHeroCard(
+                    watchedCount = watchedPackages.size,
                     isInBankSession = isInBankSession,
                     activeBankName = activeBankPkg?.let { AppCatalogHelper.getAppLabel(context, it) },
-                    onToggleMaster = { newState ->
-                        prefs.isMasterEnabled = newState
-                        masterEnabled = newState
-                        prefs.appendLog(
-                            if (newState) "Master Guard diaktifkan."
-                            else "Master Guard direhatkan."
-                        )
-                    },
-                    onForceRestoreNow = {
-                        val intent = Intent(DevGuardAccessibilityService.ACTION_RESTORE_NOW)
-                            .setPackage(context.packageName)
-                        context.sendBroadcast(intent)
-                        if (hasSecurePerm && !adbEnabled) {
-                            if (!devOptionsEnabled) AdbHelper.setDevOptionsEnabled(context, true)
-                            AdbHelper.setAdbEnabled(context, true)
-                            prefs.clearBankSession()
-                            prefs.appendLog("Hidupkan semula ADB secara manual.")
-                            refreshSystemStatus()
-                        }
+                    hasUsagePerm = hasUsagePerm,
+                    onRestoreNow = {
+                        BankSessionMonitorService.triggerRestoreNow(context)
+                        refreshSystemStatus()
                     }
                 )
             }
 
-            // 2. 3-Indicator Status & Quick Controls Card
+            // 2. 3-Indicator Status & Quick Controls Card (NO Accessibility!)
             item(key = "status_card") {
                 SystemStatusCard(
                     adbEnabled = adbEnabled,
+                    wifiAdbEnabled = wifiAdbEnabled,
                     devOptionsEnabled = devOptionsEnabled,
-                    accessibilityEnabled = accessibilityEnabled,
+                    hasUsagePerm = hasUsagePerm,
                     hasSecurePerm = hasSecurePerm,
                     grantCommand = AdbHelper.getGrantCommand(context),
                     onToggleAdbManual = { turnOn ->
-                        if (turnOn && !devOptionsEnabled) {
-                            AdbHelper.setDevOptionsEnabled(context, true)
-                        }
                         val ok = AdbHelper.setAdbEnabled(context, turnOn)
+                        if (!turnOn && wifiAdbEnabled) {
+                            AdbHelper.setWifiAdbEnabled(context, false)
+                        }
                         if (ok) {
                             prefs.appendLog(
                                 if (turnOn) "Suis manual → USB Debugging ON"
@@ -336,8 +322,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                         }
                         refreshSystemStatus()
                     },
-                    onOpenAccessibility = { AdbHelper.openAccessibilitySettings(context) },
-                    onOpenAppInfo = { AdbHelper.openAppDetailsSettings(context) },
+                    onOpenUsageAccess = { AdbHelper.openUsageAccessSettings(context) },
                     onOpenDevSettings = { AdbHelper.openDeveloperSettings(context) },
                     onCopyAdbCommand = {
                         copyToClipboard(context, AdbHelper.getGrantCommand(context))
@@ -346,7 +331,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                 )
             }
 
-            // 3. Re-enable Delay Card
+            // 3. Re-enable Delay & 1-Tap Notification Card
             item(key = "delay_card") {
                 ReEnableDelayCard(
                     selectedDelay = delaySeconds,
@@ -366,7 +351,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
             // 4. App List Header, Tabs & Search Bar
             item(key = "apps_header") {
                 AppsSectionHeader(
-                    selectedCount = watchedApps.size,
+                    selectedCount = watchedPackages.size,
                     totalCount = installedApps.size,
                     selectedTab = selectedTab,
                     searchQuery = searchQuery,
@@ -375,7 +360,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                 )
             }
 
-            // 5. App Rows
+            // 5. App Rows with Safe Launch + Pin Home Shortcut
             if (loadingApps) {
                 item(key = "apps_loading") {
                     Box(
@@ -397,7 +382,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                     ) {
                         Text(
                             text = if (selectedTab == AppFilterTab.SELECTED && searchQuery.isBlank()) {
-                                "Belum ada aplikasi bank dipilih. Tukar ke tab 'Semua App' untuk pilih aplikasi."
+                                "Belum ada aplikasi bank dipilih. Tukar ke tab 'Semua App', tanda app bank, kemudian tekan 'Pin Home' atau 'Buka Selamat'."
                             } else {
                                 "Tiada aplikasi sepadan dengan carian."
                             },
@@ -412,18 +397,33 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                     items = filteredApps,
                     key = { it.packageName }
                 ) { app ->
-                    val currentMode = watchedApps[app.packageName]
+                    val isWatched = app.packageName in watchedPackages
                     AppWatchRow(
                         app = app,
-                        isWatched = currentMode != null,
-                        guardMode = currentMode ?: GuardMode.ADB_ONLY,
+                        isWatched = isWatched,
                         onToggleWatch = { checked ->
-                            prefs.setAppWatched(app.packageName, checked, GuardMode.ADB_ONLY)
-                            watchedApps = prefs.getWatchedApps()
+                            prefs.setAppWatched(app.packageName, checked)
+                            watchedPackages = prefs.getWatchedPackages()
                         },
-                        onChangeMode = { mode ->
-                            prefs.setAppGuardMode(app.packageName, mode)
-                            watchedApps = prefs.getWatchedApps()
+                        onSafeLaunch = {
+                            if (!hasSecurePerm) {
+                                Toast.makeText(
+                                    context,
+                                    "Sila beri izin WRITE_SECURE_SETTINGS melalui ADB dahulu.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                SafeLaunchActivity.launch(context, app.packageName, app.label)
+                            }
+                        },
+                        onPinShortcut = {
+                            val ok = ShortcutHelper.pinSafeShortcut(context, app)
+                            val msg = if (ok) {
+                                "Shortcut '${app.label} • Safe' dihantar ke Home Screen."
+                            } else {
+                                "Launcher telefon tidak menyokong pin shortcut automatik."
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         }
                     )
                 }
@@ -466,47 +466,39 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
 }
 
 @Composable
-private fun MasterGuardCard(
-    enabled: Boolean,
+private fun SafeLauncherHeroCard(
     watchedCount: Int,
     isInBankSession: Boolean,
     activeBankName: String?,
-    onToggleMaster: (Boolean) -> Unit,
-    onForceRestoreNow: () -> Unit
+    hasUsagePerm: Boolean,
+    onRestoreNow: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = if (enabled) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            }
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
         ),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (enabled) "Perlindungan Auto-Guard Aktif" else "Auto-Guard Direhatkan",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "$watchedCount aplikasi dipantau secara automatik",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = onToggleMaster
+            Text(
+                text = "Mod Safe Launcher Aktif",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Matikan USB & Wireless ADB dahulu sebelum lancar bank ($watchedCount app dipilih). Bebas Accessibility Service sepenuhnya.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (!hasUsagePerm) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Tip: Hidupkan Usage Access di bawah untuk Auto-ON balik, atau guna butang notifikasi 1-Tap bila selesai bank.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Amber400
                 )
             }
 
@@ -514,7 +506,7 @@ private fun MasterGuardCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Amber400.copy(alpha = 0.16f),
+                    color = Amber400.copy(alpha = 0.18f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -528,11 +520,11 @@ private fun MasterGuardCard(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(
-                            onClick = onForceRestoreNow,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        Button(
+                            onClick = onRestoreNow,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                         ) {
-                            Text("ON Balik")
+                            Text("ON Balik", fontSize = 12.sp)
                         }
                     }
                 }
@@ -544,13 +536,13 @@ private fun MasterGuardCard(
 @Composable
 private fun SystemStatusCard(
     adbEnabled: Boolean,
+    wifiAdbEnabled: Boolean,
     devOptionsEnabled: Boolean,
-    accessibilityEnabled: Boolean,
+    hasUsagePerm: Boolean,
     hasSecurePerm: Boolean,
     grantCommand: String,
     onToggleAdbManual: (Boolean) -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onOpenAppInfo: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
     onOpenDevSettings: () -> Unit,
     onCopyAdbCommand: () -> Unit
 ) {
@@ -569,7 +561,7 @@ private fun SystemStatusCard(
                 color = MaterialTheme.colorScheme.primary
             )
 
-            // Indicator 1: USB Debugging & Developer Options
+            // Indicator 1: USB Debugging & Wireless Debugging
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -581,7 +573,7 @@ private fun SystemStatusCard(
                 ) {
                     StatusIconBadge(
                         icon = Icons.Rounded.Usb,
-                        tint = if (adbEnabled) Emerald400 else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (adbEnabled || wifiAdbEnabled) Emerald400 else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
@@ -598,7 +590,7 @@ private fun SystemStatusCard(
                             )
                         }
                         Text(
-                            text = "Developer Options: ${if (devOptionsEnabled) "AKTIF" else "MATI"}",
+                            text = "Wireless ADB: ${if (wifiAdbEnabled) "AKTIF" else "MATI"} • Dev Options: ${if (devOptionsEnabled) "ON" else "OFF"}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -613,7 +605,7 @@ private fun SystemStatusCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
-            // Indicator 2: Accessibility Service
+            // Indicator 2: Usage Access (Auto-ON Balik)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -624,53 +616,35 @@ private fun SystemStatusCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     StatusIconBadge(
-                        icon = Icons.Rounded.AccessibilityNew,
-                        tint = if (accessibilityEnabled) Emerald400 else Amber400
+                        icon = Icons.Rounded.QueryStats,
+                        tint = if (hasUsagePerm) Emerald400 else Amber400
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Servis Pemantau",
+                                text = "Usage Access",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             StatusPill(
-                                text = if (accessibilityEnabled) "AKTIF" else "BELUM AKTIF",
-                                color = if (accessibilityEnabled) Emerald400 else Amber400
+                                text = if (hasUsagePerm) "AKTIF" else "PILIHAN",
+                                color = if (hasUsagePerm) Emerald400 else Amber400
                             )
                         }
                         Text(
-                            text = "Kesan tetingkap app tanpa baca skrin",
+                            text = "Kesan bila keluar bank untuk Auto-ON ADB balik",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 FilledTonalButton(
-                    onClick = onOpenAccessibility,
+                    onClick = onOpenUsageAccess,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text(if (accessibilityEnabled) "Urus" else "Buka")
-                }
-            }
-
-            if (!accessibilityEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Android 13+: Jika disekat, buka Info App > Menu (⋮) > Allow restricted settings.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onOpenAppInfo) {
-                        Text("Info App")
-                    }
+                    Text(if (hasUsagePerm) "Urus" else "Buka")
                 }
             }
 
@@ -706,7 +680,7 @@ private fun SystemStatusCard(
                         }
                         Text(
                             text = if (hasSecurePerm) {
-                                "Boleh kawal suis ADB automatik"
+                                "Sedia kawal suis ADB automatik"
                             } else {
                                 "Perlu beri izin sekali melalui ADB"
                             },
@@ -790,12 +764,12 @@ private fun ReEnableDelayCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Tempoh Tunggu On-Balik (Anti-Tendang)",
+                    text = "Tempoh Tunggu Auto-ON & Notifikasi 1-Tap",
                     style = MaterialTheme.typography.titleSmall
                 )
             }
             Text(
-                text = "Beri masa jika ko beralih sekejap ke WhatsApp/SMS untuk salin nombor akaun supaya sesi bank kekal selamat.",
+                text = "Beri masa jika ko beralih sekejap ke WhatsApp/SMS untuk salin nombor akaun. Notifikasi 1-Tap juga disediakan sepanjang sesi bank.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -820,14 +794,14 @@ private fun ReEnableDelayCard(
                 }
             }
 
-            if (selectedDelay > 0 && !hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Benarkan notifikasi untuk lihat kiraan detik & butang 'Hidupkan Sekarang'.",
+                        text = "Benarkan notifikasi untuk paparan butang 1-Tap 'ON Balik Sekarang' di bar atas.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Amber400,
                         modifier = Modifier.weight(1f)
@@ -852,7 +826,7 @@ private fun AppsSectionHeader(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "Senarai Aplikasi Bank & Pilihan",
+            text = "Senarai Aplikasi Bank & Safe Shortcut",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary
         )
@@ -898,9 +872,9 @@ private fun AppsSectionHeader(
 private fun AppWatchRow(
     app: InstalledAppItem,
     isWatched: Boolean,
-    guardMode: GuardMode,
     onToggleWatch: (Boolean) -> Unit,
-    onChangeMode: (GuardMode) -> Unit
+    onSafeLaunch: () -> Unit,
+    onPinShortcut: () -> Unit
 ) {
     val iconBitmap = remember(app.packageName) {
         runCatching { app.icon?.toBitmap(width = 72, height = 72)?.asImageBitmap() }.getOrNull()
@@ -984,27 +958,36 @@ private fun AppWatchRow(
             }
 
             if (isWatched) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    GuardMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = guardMode == mode,
-                            onClick = { onChangeMode(mode) },
-                            label = {
-                                Text(
-                                    text = if (mode == GuardMode.ADB_ONLY) {
-                                        "Mod Biasa (ADB saja)"
-                                    } else {
-                                        "Mod Ketat (ADB + Dev)"
-                                    },
-                                    fontSize = 11.sp
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
+                    Button(
+                        onClick = onSafeLaunch,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Buka Selamat", fontSize = 12.sp)
+                    }
+                    FilledTonalButton(
+                        onClick = onPinShortcut,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Pin Home", fontSize = 12.sp)
                     }
                 }
             }
