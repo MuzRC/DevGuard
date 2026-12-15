@@ -36,6 +36,25 @@ Arahan ini dilarang dipadam."
 │   └── src
 │       └── main
 │           ├── AndroidManifest.xml
+│           ├── java
+│           │   └── com
+│           │       └── muzrc
+│           │           └── devguard
+│           │               ├── MainActivity.kt
+│           │               ├── data
+│           │               │   └── GuardPrefs.kt
+│           │               ├── service
+│           │               │   ├── DevGuardAccessibilityService.kt
+│           │               │   └── DevGuardTileService.kt
+│           │               ├── ui
+│           │               │   └── theme
+│           │               │       ├── Color.kt
+│           │               │       ├── Theme.kt
+│           │               │       └── Type.kt
+│           │               └── util
+│           │                   ├── AdbHelper.kt
+│           │                   ├── AppCatalogHelper.kt
+│           │                   └── UpdateChecker.kt
 │           └── res
 │               ├── drawable
 │               │   ├── ic_launcher_background.xml
@@ -58,7 +77,7 @@ Arahan ini dilarang dipadam."
 ├── gradle.properties
 └── settings.gradle.kts
 
-10 directories, 20 files
+19 directories, 30 files
 
 ================================================================================
 REKOD STATUS KERJA PROJEK DEVGUARD
@@ -68,20 +87,22 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - Pengesahan 5 Repository Secrets di GitHub Actions (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, STORE_PASSWORD).
    - Penguncian spesifikasi ciri skrin utama: Kad Status 3-Indikator, Senarai App Bank (Mod Biasa ADB sahaja / Mod Ketat ADB + Developer Options), Penampan Masa On-Balik (Re-enable Delay), Quick Settings Tile, Mini Log Aktiviti, dan Butang Semak Update dari GitHub (version.json).
    - Semakan fail asal repo (PANDUAN_HANDOFF_AI.txt & README.md). README.md kekal tidak diubah.
-   - [FASA 1] Penjanaan struktur asas projek Android (Gradle 8.13, AGP 8.7.3, Kotlin 2.0.21, Jetpack Compose BOM 2024.12.01), AndroidManifest.xml, sumber XML/ikon vektor, dan pengemaskinian PANDUAN_HANDOFF_AI.txt. Tiada fail .md atau workflow dijana dalam Fasa 1.
+   - [FASA 1] Penjanaan struktur asas projek Android (Gradle 8.13, AGP 8.7.3, Kotlin 2.0.21, Jetpack Compose BOM 2024.12.01), AndroidManifest.xml, sumber XML/ikon vektor, dan pengemaskinian PANDUAN_HANDOFF_AI.txt.
+   - [FASA 2] Penjanaan kesemua 10 fail kod sumber Kotlin di bawah app/src/main/java/com/muzrc/devguard/ (tanpa mengulang fail Fasa 1):
+     * MainActivity.kt (Dashboard Compose Material 3 lengkap + Butang Semak Update GitHub + Kredit Musa Bin Sarudin)
+     * data/GuardPrefs.kt (Simpanan Master Guard, senarai app, mod per-app, delay timer, sesi aktif & mini log)
+     * service/DevGuardAccessibilityService.kt (Pengesan tetingkap aktif, abaikan SystemUI/IME/dialog sistem, & pemasa tunda on-balik berserta notifikasi 'Hidupkan Sekarang')
+     * service/DevGuardTileService.kt (Quick Settings Tile panel notifikasi untuk suis pantas ADB)
+     * util/AdbHelper.kt (Kawalan WRITE_SECURE_SETTINGS untuk adb_enabled & development_settings_enabled)
+     * util/AppCatalogHelper.kt (Senarai app terpasang dengan pengesanan & keutamaan app bank/e-wallet Malaysia)
+     * util/UpdateChecker.kt (Semakan versi terkini melalui version.json & sandaran GitHub Releases API)
+     * ui/theme/Color.kt, Theme.kt, Type.kt
+     * Kemaskini PANDUAN_HANDOFF_AI.txt (struktur tree dikemaskini kepada 19 direktori, 30 fail).
 
 2. SEDANG DILAKSANAKAN:
-   - Mengekstrak DevGuard_Fasa1-v2.zip ke folder repo ~/DevGuard di Termux dan membuat commit/push ke GitHub.
+   - Mengekstrak DevGuard_Fasa2.zip ke folder repo ~/DevGuard di Termux dan membuat commit/push ke GitHub.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - [FASA 2] Menjana keseluruhan kod sumber Kotlin di bawah app/src/main/java/com/muzrc/devguard/ (tanpa mengulang fail Fasa 1):
-     * MainActivity.kt (Dashboard Compose + Butang Semak Update GitHub + Kredit Musa Bin Sarudin)
-     * data/GuardPrefs.kt (Simpanan senarai app, mod per-app, delay timer & mini log)
-     * service/DevGuardAccessibilityService.kt (Pengesan tetingkap aktif & pemasa tunda on-balik)
-     * service/DevGuardTileService.kt (Quick Settings Tile panel notifikasi)
-     * util/AdbHelper.kt (Kawalan WRITE_SECURE_SETTINGS untuk adb_enabled & development_settings_enabled)
-     * util/AppCatalogHelper.kt (Senarai app terpasang dengan keutamaan app bank/e-wallet Malaysia)
-     * util/UpdateChecker.kt (Semakan versi terkini & muat turun APK dari GitHub via version.json)
-     * ui/theme/Color.kt, Theme.kt, Type.kt
-   - [FASA 3] Menjana workflow GitHub Actions (.github/workflows/build-apk.yml) selepas semua kod sumber Kotlin siap dan disahkan oleh pengguna.
+   - [FASA 3] Menjana fail workflow GitHub Actions (.github/workflows/build-apk.yml) selepas pengguna memberi arahan, bagi mengaktifkan auto-versioning, kompilasi Release APK bertandatangan (apksigner), GitHub Release, dan kemaskini version.json.
+   - Ujian pemasangan APK, pemberian izin WRITE_SECURE_SETTINGS melalui ADB, dan semakan kestabilan pada telefon.
 ================================================================================
