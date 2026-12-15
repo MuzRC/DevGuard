@@ -1,0 +1,3 @@
+-keep class com.muzrc.devguard.BuildConfig { *; }
+-keep class com.muzrc.devguard.service.** { *; }
+-keepattributes *Annotation*

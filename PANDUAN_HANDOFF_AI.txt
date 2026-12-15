@@ -1,0 +1,87 @@
+================================================================================
+PANDUAN HANDOFF AI — PROJEK DEVGUARD (com.muzrc.devguard)
+Pencipta: Musa Bin Sarudin
+Repositori GitHub: https://github.com/MuzRC/DevGuard
+================================================================================
+
+[ARAHAN WAJIB PENGGUNA — DILARANG DIPADAM]
+"Aq sdh install tree, ko salin struktur fail ke fail teks, nama fail teks PANDUAN_HANDOFF_AI.txt, kemudian mark struktur tu tidak boleh dipadam / diubah oleh AI kecuali jika ada file yang dipadam atau diubah.
+
+1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail.
+
+2. Hanya bagi link download zip dalam chat dan jangan tunjuk kod. Fail panduan AI teks juga perlu dikemaskini setiap kali fail zip dijana.
+
+3. Jangan jana kod tanpa arahan.
+
+4. Bagi arahan termux git pull, rebase dan git push supaya tiada error masa push fail melalui termux.
+
+5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder download telefon.
+
+6. Jika kerja jana fail terlalu panjang sentiasa guna cara jana berfasa dan maklumkan kepada pengguna, semasa kerja berfasa jangan jana fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
+
+7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
+
+Arahan ini dilarang dipadam."
+
+================================================================================
+[STRUKTUR FAIL DIKUNCI — DILARANG DIPADAM / DIUBAH OLEH AI KECUALI JIKA ADA FAIL YANG DIPADAM ATAU DIUBAH]
+================================================================================
+.
+├── .gitignore
+├── PANDUAN_HANDOFF_AI.txt
+├── README.md
+├── app
+│   ├── build.gradle.kts
+│   ├── proguard-rules.pro
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           └── res
+│               ├── drawable
+│               │   ├── ic_launcher_background.xml
+│               │   ├── ic_launcher_foreground.xml
+│               │   └── ic_qs_shield.xml
+│               ├── mipmap-anydpi-v26
+│               │   ├── ic_launcher.xml
+│               │   └── ic_launcher_round.xml
+│               ├── values
+│               │   ├── strings.xml
+│               │   └── themes.xml
+│               └── xml
+│                   ├── accessibility_service_config.xml
+│                   ├── backup_rules.xml
+│                   └── data_extraction_rules.xml
+├── build.gradle.kts
+├── gradle
+│   └── wrapper
+│       └── gradle-wrapper.properties
+├── gradle.properties
+└── settings.gradle.kts
+
+10 directories, 20 files
+
+================================================================================
+REKOD STATUS KERJA PROJEK DEVGUARD
+================================================================================
+1. SUDAH DILAKSANAKAN:
+   - Penetapan nama aplikasi DevGuard (com.muzrc.devguard) & repo GitHub MuzRC/DevGuard.
+   - Pengesahan 5 Repository Secrets di GitHub Actions (GEMINI_API_KEY, KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, STORE_PASSWORD).
+   - Penguncian spesifikasi ciri skrin utama: Kad Status 3-Indikator, Senarai App Bank (Mod Biasa ADB sahaja / Mod Ketat ADB + Developer Options), Penampan Masa On-Balik (Re-enable Delay), Quick Settings Tile, Mini Log Aktiviti, dan Butang Semak Update dari GitHub (version.json).
+   - Semakan fail asal repo (PANDUAN_HANDOFF_AI.txt & README.md). README.md kekal tidak diubah.
+   - [FASA 1] Penjanaan struktur asas projek Android (Gradle 8.13, AGP 8.7.3, Kotlin 2.0.21, Jetpack Compose BOM 2024.12.01), AndroidManifest.xml, sumber XML/ikon vektor, dan pengemaskinian PANDUAN_HANDOFF_AI.txt. Tiada fail .md atau workflow dijana dalam Fasa 1.
+
+2. SEDANG DILAKSANAKAN:
+   - Mengekstrak DevGuard_Fasa1-v2.zip ke folder repo ~/DevGuard di Termux dan membuat commit/push ke GitHub.
+
+3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
+   - [FASA 2] Menjana keseluruhan kod sumber Kotlin di bawah app/src/main/java/com/muzrc/devguard/ (tanpa mengulang fail Fasa 1):
+     * MainActivity.kt (Dashboard Compose + Butang Semak Update GitHub + Kredit Musa Bin Sarudin)
+     * data/GuardPrefs.kt (Simpanan senarai app, mod per-app, delay timer & mini log)
+     * service/DevGuardAccessibilityService.kt (Pengesan tetingkap aktif & pemasa tunda on-balik)
+     * service/DevGuardTileService.kt (Quick Settings Tile panel notifikasi)
+     * util/AdbHelper.kt (Kawalan WRITE_SECURE_SETTINGS untuk adb_enabled & development_settings_enabled)
+     * util/AppCatalogHelper.kt (Senarai app terpasang dengan keutamaan app bank/e-wallet Malaysia)
+     * util/UpdateChecker.kt (Semakan versi terkini & muat turun APK dari GitHub via version.json)
+     * ui/theme/Color.kt, Theme.kt, Type.kt
+   - [FASA 3] Menjana workflow GitHub Actions (.github/workflows/build-apk.yml) selepas semua kod sumber Kotlin siap dan disahkan oleh pengguna.
+================================================================================
