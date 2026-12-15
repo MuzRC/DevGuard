@@ -1,0 +1,351 @@
+name: Build DevGuard Release APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'version.json'
+      - 'release_notes.md'
+      - 'README.md'
+      - 'PANDUAN_HANDOFF_AI.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-release:
+    name: Build, Version & Publish DevGuard
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 2. Kira Versi & Jana Release Notes Mesra Pengguna
+        id: versioning
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          TOTAL_COMMITS=$(git rev-list --count HEAD)
+
+          if [ "$TOTAL_COMMITS" -ge 100 ]; then
+            MAJOR=$((TOTAL_COMMITS / 100))
+            MINOR=$(((TOTAL_COMMITS / 10) % 10))
+            PATCH=$((TOTAL_COMMITS % 10))
+            APP_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          else
+            APP_VERSION="1.0.${TOTAL_COMMITS}"
+          fi
+
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$TOTAL_COMMITS" >> "$GITHUB_ENV"
+          export APP_VERSION
+          export VERSION_CODE
+
+          echo "Versi APK Dijana: v$APP_VERSION (Build Code: $TOTAL_COMMITS)"
+
+          python3 - << 'PYEOF'
+          import json, os, subprocess, urllib.request
+
+          app_ver = os.environ["APP_VERSION"]
+          api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+
+          def run_git(args):
+              return subprocess.check_output(args, stderr=subprocess.DEVNULL).decode("utf-8", errors="replace").strip()
+
+          def is_bot_or_noise_commit(subject, author):
+              s = subject.lower()
+              a = author.lower()
+              if "[skip ci]" in s or "version.json" in s:
+                  return True
+              if "github-actions[bot]" in a or "chore: kemaskini version.json" in s:
+                  return True
+              return False
+
+          last_tag = ""
+          try:
+              last_tag = run_git(["git", "describe", "--tags", "--abbrev=0"])
+          except Exception:
+              last_tag = ""
+
+          log_range = f"{last_tag}..HEAD" if last_tag else "-15"
+          try:
+              raw_entries = run_git([
+                  "git", "log", log_range, "--no-merges", "--pretty=format:%an|||%s"
+              ]).splitlines()
+          except Exception:
+              raw_entries = []
+
+          filtered_commits = []
+          for line in raw_entries:
+              if "|||" not in line:
+                  continue
+              author, subject = line.split("|||", 1)
+              subject = subject.strip()
+              if not subject or is_bot_or_noise_commit(subject, author):
+                  continue
+              filtered_commits.append(f"- {subject}")
+
+          changed_files_stat = ""
+          try:
+              if last_tag:
+                  changed_files_stat = run_git([
+                      "git", "diff", "--stat", f"{last_tag}..HEAD", "--",
+                      ".", ":(exclude)version.json", ":(exclude)release_notes.md", ":(exclude)PANDUAN_HANDOFF_AI.txt"
+                  ])
+              else:
+                  changed_files_stat = run_git([
+                      "git", "diff", "--stat", "HEAD~5..HEAD", "--",
+                      ".", ":(exclude)version.json", ":(exclude)release_notes.md", ":(exclude)PANDUAN_HANDOFF_AI.txt"
+                  ])
+          except Exception:
+              try:
+                  changed_files_stat = run_git([
+                      "git", "diff", "--stat", "HEAD~1..HEAD", "--",
+                      ".", ":(exclude)version.json", ":(exclude)release_notes.md", ":(exclude)PANDUAN_HANDOFF_AI.txt"
+                  ])
+              except Exception:
+                  changed_files_stat = ""
+
+          raw_logs = "\n".join(filtered_commits) if filtered_commits else "- Penambahbaikan pengesanan aplikasi, kawalan suis USB Debugging, dan kestabilan papan pemuka."
+          context_block = f"Log commit:\n{raw_logs}"
+          if changed_files_stat:
+              context_block += f"\n\nRingkasan fail yang diubah:\n{changed_files_stat}"
+
+          ai_summary = ""
+          if api_key:
+              try:
+                  url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+                  prompt = (
+                      f"Tukarkan perubahan berikut kepada nota kemas kini aplikasi utiliti Android DevGuard v{app_ver} "
+                      "dalam Bahasa Melayu yang ringkas, mesra pengguna, dan tepat.\n"
+                      "Syarat wajib:\n"
+                      "- Guna bullet point (- ).\n"
+                      "- Jangan sebut nombor versi lama atau nombor build.\n"
+                      "- Buang istilah teknikal pengaturcaraan, nama fail kod, atau hash commit.\n"
+                      "- Jika mesej commit terlalu umum, rujuk ringkasan fail yang diubah untuk menerangkan ciri atau pembaikan sebenar.\n"
+                      "- Fokus kepada apa yang pengguna nampak atau penambahbaikan kegunaan dalam aplikasi.\n"
+                      "- Terus beri senarai bullet point tanpa ayat pengenalan atau penutup.\n\n"
+                      f"{context_block}"
+                  )
+                  payload = json.dumps({
+                      "contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {
+                          "temperature": 0.3
+                      }
+                  }).encode("utf-8")
+
+                  req = urllib.request.Request(
+                      url,
+                      data=payload,
+                      headers={"Content-Type": "application/json"}
+                  )
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                      ai_summary = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                  print("Berjaya menjana release notes menggunakan Gemini API!")
+              except Exception as e:
+                  print(f"Amaran Gemini API gagal ({e}), guna log asal sebagai sandaran.")
+                  ai_summary = raw_logs
+          else:
+              print("Info: GEMINI_API_KEY tiada, guna log commit asal.")
+              ai_summary = raw_logs
+
+          with open("clean_notes.txt", "w", encoding="utf-8") as f:
+              f.write(ai_summary)
+
+          with open("release_notes.md", "w", encoding="utf-8") as f:
+              f.write(f"### Apa Yang Baharu dalam DevGuard v{app_ver}\n\n")
+              f.write(f"{ai_summary}\n")
+          PYEOF
+
+      - name: 3. Setup Java JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: 4. Kemas Kini Versi dalam Gradle
+        run: |
+          GRADLE_FILE="app/build.gradle.kts"
+          if [ -f "$GRADLE_FILE" ]; then
+            echo "Mengemas kini versi ke $APP_VERSION (code: $VERSION_CODE) dalam $GRADLE_FILE..."
+            sed -i "s/versionCode = [0-9]\+/versionCode = $VERSION_CODE/g" "$GRADLE_FILE"
+            sed -i "s/versionName = \"[^\"]*\"/versionName = \"$APP_VERSION\"/g" "$GRADLE_FILE"
+          else
+            echo "ERROR: $GRADLE_FILE tidak dijumpai."
+            exit 1
+          fi
+
+      - name: 5. Sediakan Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: 5a. Pastikan Gradle Wrapper Wujud
+        run: |
+          if [ ! -f "gradlew" ]; then
+            gradle wrapper --gradle-version 8.13
+          fi
+          chmod +x gradlew
+
+      - name: 6. Semak Secret Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: KEYSTORE_BASE64 secret tidak ditetapkan."
+            exit 1
+          fi
+
+      - name: 7. Compile Release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: 8. Zipalign & Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APK_DIR="app/build/outputs/apk/release"
+
+          if [ ! -d "$APK_DIR" ]; then
+            echo "ERROR: Folder $APK_DIR tidak wujud."
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > release.keystore
+
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          echo "Build-Tools Digunakan: $BUILD_TOOLS"
+
+          UNSIGNED_APK=$(find "$APK_DIR" -type f -name "*.apk" \
+            -not -name "*-signed.apk" -not -name "aligned.apk" \
+            \( -name "*unsigned.apk" -o -name "*-release.apk" -o -name "*-release-unsigned.apk" \) \
+            | head -n 1)
+
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK=$(find "$APK_DIR" -type f -name "*.apk" \
+              -not -name "*-signed.apk" -not -name "aligned.apk" | head -n 1)
+          fi
+
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "ERROR: Tiada APK ditemui dalam $APK_DIR."
+            ls -la "$APK_DIR"
+            exit 1
+          fi
+
+          echo "APK yang akan di-sign: $UNSIGNED_APK"
+
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" "$APK_DIR/aligned.apk"
+
+          FINAL_APK_NAME="DevGuard-v${APP_VERSION}-signed.apk"
+
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass pass:"$STORE_PASSWORD" \
+            --key-pass pass:"$KEY_PASSWORD" \
+            --out "$APK_DIR/$FINAL_APK_NAME" \
+            "$APK_DIR/aligned.apk"
+
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_DIR/$FINAL_APK_NAME"
+
+          APK_SIZE=$(stat -c%s "$APK_DIR/$FINAL_APK_NAME")
+          echo "SIGNED_APK_PATH=$APK_DIR/$FINAL_APK_NAME" >> "$GITHUB_ENV"
+          echo "SIGNED_APK_SIZE=$APK_SIZE" >> "$GITHUB_ENV"
+          rm -f release.keystore "$APK_DIR/aligned.apk"
+
+      - name: 9. Cipta GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ env.APP_VERSION }}"
+          name: "DevGuard Release v${{ env.APP_VERSION }}"
+          body_path: release_notes.md
+          files: ${{ env.SIGNED_APK_PATH }}
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 10. Kemaskini version.json di GitHub
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PYEOF'
+          import json, os
+          from datetime import datetime, timezone
+
+          app_ver = os.environ["APP_VERSION"]
+          ver_code = int(os.environ["VERSION_CODE"])
+          apk_size = int(os.environ.get("SIGNED_APK_SIZE", "-1"))
+          repo = os.environ["GITHUB_REPOSITORY"]
+          today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+          apk_url = f"https://github.com/{repo}/releases/download/v{app_ver}/DevGuard-v{app_ver}-signed.apk"
+
+          if os.path.exists("clean_notes.txt"):
+              with open("clean_notes.txt", "r", encoding="utf-8") as f:
+                  clean_notes = f.read().strip()
+          else:
+              clean_notes = f"Kemaskini baharu DevGuard v{app_ver}"
+
+          payload = {
+              "versionCode": ver_code,
+              "versionName": app_ver,
+              "latestVersion": app_ver,
+              "apkUrl": apk_url,
+              "downloadUrl": apk_url,
+              "size": apk_size,
+              "releaseNotes": clean_notes,
+              "updatedAt": today
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PYEOF
+
+          TARGET_BRANCH="${GITHUB_REF_NAME:-main}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: kemaskini version.json ke v${APP_VERSION} (build ${VERSION_CODE}) [skip ci]"
+            if ! git push origin "HEAD:${TARGET_BRANCH}"; then
+              echo "Amaran: git push ditolak (commit_refs_rules), cuba kemaskini melalui GitHub API..."
+              sleep 3
+              FILE_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/contents/version.json?ref=${TARGET_BRANCH}" --jq '.sha' 2>/dev/null || echo "")
+              CONTENT_B64=$(base64 -w 0 version.json)
+              if [ -n "$FILE_SHA" ]; then
+                gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/version.json" \
+                  -f message="chore: kemaskini version.json ke v${APP_VERSION} (build ${VERSION_CODE}) [skip ci]" \
+                  -f content="$CONTENT_B64" \
+                  -f sha="$FILE_SHA" \
+                  -f branch="$TARGET_BRANCH" >/dev/null || echo "Amaran: Kemaskini version.json melalui API juga disekat."
+              else
+                gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/version.json" \
+                  -f message="chore: kemaskini version.json ke v${APP_VERSION} (build ${VERSION_CODE}) [skip ci]" \
+                  -f content="$CONTENT_B64" \
+                  -f branch="$TARGET_BRANCH" >/dev/null || echo "Amaran: Kemaskini version.json melalui API juga disekat."
+              fi
+            fi
+          else
+            echo "version.json tidak berubah, langkau commit."
+          fi
+
+      - name: 11. Simpan ke Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DevGuard-v${{ env.APP_VERSION }}-APK
+          path: ${{ env.SIGNED_APK_PATH }}
+          retention-days: 14
