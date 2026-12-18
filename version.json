@@ -1,10 +1,10 @@
 {
-  "versionCode": 11,
-  "versionName": "1.0.11",
-  "latestVersion": "1.0.11",
-  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.11/DevGuard-v1.0.11-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.11/DevGuard-v1.0.11-signed.apk",
-  "size": 2461982,
-  "releaseNotes": "- fix: pakai ID unik & dynamic shortcut untuk atasi ghost shortcut Pin Home",
+  "versionCode": 13,
+  "versionName": "1.0.13",
+  "latestVersion": "1.0.13",
+  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.13/DevGuard-v1.0.13-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.13/DevGuard-v1.0.13-signed.apk",
+  "size": 2478422,
+  "releaseNotes": "- Memperkenalkan ciri muat turun kemas kini baharu di latar belakang yang kekal lancar walaupun skrin telefon ditutup.\n- Proses pemasangan kemas kini kini lebih stabil dan automatik bagi mengelakkan masalah aplikasi membeku (freeze).",
   "updatedAt": "2026-12-18"
 }
