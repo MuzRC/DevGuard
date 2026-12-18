@@ -2,12 +2,18 @@ package com.muzrc.devguard.util
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import com.muzrc.devguard.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileInputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -35,7 +41,8 @@ object UpdateChecker {
 
     suspend fun checkForUpdates(): UpdateCheckResult = withContext(Dispatchers.IO) {
         val repo = BuildConfig.GITHUB_REPO
-        val versionJsonUrl = "https://raw.githubusercontent.com/$repo/main/version.json"
+        val bust = System.currentTimeMillis()
+        val versionJsonUrl = "https://raw.githubusercontent.com/$repo/main/version.json?t=$bust"
 
         val remote = fetchFromVersionJson(versionJsonUrl)
             ?: fetchFromGithubReleasesApi("https://api.github.com/repos/$repo/releases/latest")
@@ -67,6 +74,108 @@ object UpdateChecker {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }
+    }
+
+    fun canRequestPackageInstalls(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+        } else {
+            true
+        }
+    }
+
+    fun openInstallUnknownAppsSettings(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val targeted = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val opened = runCatching { context.startActivity(targeted) }.isSuccess
+        if (!opened) {
+            val fallback = Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { context.startActivity(fallback) }
+        }
+    }
+
+    fun getUpdatesDir(context: Context): File {
+        val dir = File(context.applicationContext.cacheDir, "updates")
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        return dir
+    }
+
+    fun cleanupOldApks(context: Context, keepFileName: String? = null) {
+        runCatching {
+            val dir = getUpdatesDir(context)
+            dir.listFiles()?.forEach { file ->
+                if (keepFileName == null || file.name != keepFileName) {
+                    file.delete()
+                }
+            }
+        }
+    }
+
+    fun verifyDownloadedApk(context: Context, apkFile: File): String? {
+        if (!apkFile.exists() || apkFile.length() < 64_000L) {
+            return "Fail APK tidak lengkap atau terlalu kecil."
+        }
+
+        val header = ByteArray(4)
+        val readCount = runCatching {
+            FileInputStream(apkFile).use { it.read(header) }
+        }.getOrDefault(0)
+
+        val validZipMagic = readCount == 4 &&
+            header[0] == 0x50.toByte() &&
+            header[1] == 0x4B.toByte() &&
+            header[2] == 0x03.toByte() &&
+            header[3] == 0x04.toByte()
+
+        if (!validZipMagic) {
+            return "Fail yang dimuat turun bukan APK sah (mungkin ralat pelayan)."
+        }
+
+        val archiveInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageArchiveInfo(
+                    apkFile.absolutePath,
+                    PackageManager.PackageInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+            }
+        }.getOrNull() ?: return "Fail APK rosak dan tidak dapat dibaca oleh pemasang Android."
+
+        if (archiveInfo.packageName != context.packageName) {
+            return "Package ID APK (${archiveInfo.packageName}) tidak sepadan dengan DevGuard."
+        }
+
+        return null
+    }
+
+    fun launchApkInstaller(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists()) return false
+        return try {
+            val apkUri = FileProvider.getUriForFile(
+                context.applicationContext,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            context.startActivity(installIntent)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun formatFileSize(bytes: Long): String {

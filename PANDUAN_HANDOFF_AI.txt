@@ -21,6 +21,8 @@ Repositori GitHub: https://github.com/MuzRC/DevGuard
 
 7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
 
+8. Semak jika app aq ada butang update manual dalam app yang download update terus menerus walau skrin off dan auto install update selepas download dan elakkan install freeze.
+
 Arahan ini dilarang dipadam."
 
 ================================================================================
@@ -49,7 +51,8 @@ Arahan ini dilarang dipadam."
 │           │               │   └── GuardPrefs.kt
 │           │               ├── service
 │           │               │   ├── BankSessionMonitorService.kt
-│           │               │   └── DevGuardTileService.kt
+│           │               │   ├── DevGuardTileService.kt
+│           │               │   └── UpdateDownloadService.kt
 │           │               ├── ui
 │           │               │   └── theme
 │           │               │       ├── Color.kt
@@ -73,7 +76,8 @@ Arahan ini dilarang dipadam."
 │               │   └── themes.xml
 │               └── xml
 │                   ├── backup_rules.xml
-│                   └── data_extraction_rules.xml
+│                   ├── data_extraction_rules.xml
+│                   └── file_paths.xml
 ├── build.gradle.kts
 ├── gradle
 │   └── wrapper
@@ -82,7 +86,7 @@ Arahan ini dilarang dipadam."
 ├── settings.gradle.kts
 └── version.json
 
-21 directories, 33 files
+21 directories, 35 files
 
 ================================================================================
 REKOD STATUS KERJA PROJEK DEVGUARD
@@ -95,17 +99,21 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - [PEMBAIKAN 1] Membaiki ralat sintaks baris baharu pada MainActivity.kt & GuardPrefs.kt sehingga binaan APK pertama berjaya.
    - Ujian lapangan bersama MAE mengesahkan MAE menyekat AccessibilityService dan race condition debugging, tetapi melepaskan Developer Options selagi USB/Wireless Debugging dimatikan.
    - [ROMBAKAN V2 — PILIHAN 1] Membuang sepenuhnya AccessibilityService (padam DevGuardAccessibilityService.kt & accessibility_service_config.xml) dan melaksanakan seni bina Safe Launcher + Pin Home Shortcut + Auto-ON via Usage Access + Notifikasi 1-Tap.
-   - [KEMASKINI V2.1 — AUTO-PAUSE ACCESSIBILITY] Menambah kebolehan menyimpan, menjeda, dan memulihkan semula servis Accessibility sistem (seperti Dpad, MacroDroid, Link to Windows) secara automatik melalui izin WRITE_SECURE_SETTINGS (berjaya dibina & dipasang sebagai v1.0.9 dengan Usage Access aktif).
-   - [PEMBAIKAN V2.2 — PIN SHORTCUT & GHOST SHORTCUT] Membaiki ralat "This shortcut already exists" pada launcher Realme UI / ColorOS:
-     * ShortcutHelper.kt: Tukar ID pintasan tetap kepada ID unik berasaskan cap masa bersama extra unik supaya launcher tidak menolak permintaan pin baharu, dan tambah pendaftaran Dynamic Shortcut (pushDynamicShortcut) sebagai sandaran tekan-lama ikon DevGuard untuk seret pintasan terus ke Home Screen.
-     * AndroidManifest.xml: Tambah izin com.android.launcher.permission.INSTALL_SHORTCUT untuk keserasian penuh dengan tetapan pintasan skrin utama OEM (Realme UI / ColorOS).
-     * Tiada fail baharu ditambah atau dipadam — struktur tree kekal 21 direktori, 33 fail.
+   - [KEMASKINI V2.1 — AUTO-PAUSE ACCESSIBILITY] Menambah kebolehan menyimpan, menjeda, dan memulihkan semula servis Accessibility sistem (seperti Dpad, MacroDroid, Link to Windows) secara automatik melalui izin WRITE_SECURE_SETTINGS (berjaya dipasang sebagai v1.0.9).
+   - [PEMBAIKAN V2.2 — PIN SHORTCUT & GHOST SHORTCUT] Membaiki ralat "This shortcut already exists" pada ShortcutHelper.kt & AndroidManifest.xml (ID unik + Dynamic Shortcut sandaran); disahkan selesai oleh pengguna.
+   - [KEMASKINI V2.3 — PERKARA 8: AUTO-UPDATE LATAR BELAKANG & ANTI-FREEZE INSTALL] Mengemaskini Arahan Wajib Pengguna dengan Perkara 8 dan melaksanakan sistem kemaskini manual penuh dalam aplikasi:
+     * Tambah app/src/main/java/com/muzrc/devguard/service/UpdateDownloadService.kt: ForegroundService (dataSync) dengan PARTIAL_WAKE_LOCK & WifiLock supaya muat turun APK terus berjalan lancar walaupun skrin OFF, kawalan lencongan HTTP GitHub Releases, notifikasi progres + butang Batal, pengesahan integriti APK (saiz, magic bytes ZIP/APK, semakan PackageArchiveInfo), pelepasan kunci & pemberhentian foreground service sebelum pemasangan, serta penangguhan selamat jika skrin sedang padam/berkunci bagi mengelak install freeze.
+     * Tambah app/src/main/res/xml/file_paths.xml: Laluan FileProvider khusus untuk direktori cache/updates/.
+     * Kemaskini app/src/main/AndroidManifest.xml: Tambah izin WAKE_LOCK, FOREGROUND_SERVICE_DATA_SYNC, REQUEST_INSTALL_PACKAGES, pendaftaran UpdateDownloadService (dataSync), dan FileProvider.
+     * Kemaskini app/src/main/java/com/muzrc/devguard/util/UpdateChecker.kt: Tambah cache-busting pada version.json, semakan & pintasan izin REQUEST_INSTALL_PACKAGES, pembersihan fail APK lama, pengesahan integriti APK (verifyDownloadedApk), dan pelancar pemasang FileProvider (launchApkInstaller).
+     * Kemaskini app/src/main/java/com/muzrc/devguard/MainActivity.kt: Naik taraf kad kemaskini GitHub dengan butang 'Muat Turun & Auto-Pasang', bar progres masa nyata, butang Batal, status izin 'Pasang apl tidak dikenali', auto-lancar pemasang dengan lengah selamat 320ms anti-freeze sebaik muat turun tamat atau apabila kembali dari tetapan/skrin padam, serta pengendalian notifikasi siap pasang (onNewIntent).
+     * Kemaskini struktur tree terkunci kepada 21 direktori, 35 fail (+UpdateDownloadService.kt, +file_paths.xml).
 
 2. SEDANG DILAKSANAKAN:
-   - Mengekstrak DevGuard_Fix_PinShortcut.zip ke ~/DevGuard di Termux dan membuat commit/push dengan rebase ke GitHub Actions untuk membina APK baharu.
+   - Mengekstrak DevGuard_AutoUpdate_AntiFreeze.zip ke ~/DevGuard di Termux, membuat commit/push dengan rebase ke GitHub Actions untuk membina APK baharu.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - Memasang APK baharu daripada GitHub Releases / butang Semak Update dalam app.
-   - Memberikan izin WRITE_SECURE_SETTINGS sekali melalui PC (kabel USB + adb shell pm grant) jika belum dibuat.
-   - Menguji butang 'Pin Home' (atau tekan lama ikon DevGuard -> seret 'MAE • Safe' ke Home Screen) dan menguji pelancaran MAE untuk mengesahkan USB Debugging serta Accessibility (Dpad dll.) dijeda dan dipulihkan semula secara automatik.
+   - Memasang APK baharu daripada GitHub Releases (kali ini buat terakhir kali dari luar sebelum fungsi auto-pasang aktif pada versi seterusnya).
+   - Mengaktifkan izin 'Pasang apl tidak dikenali' (Install unknown apps) untuk DevGuard melalui butang Tetapan pada kad kemaskini.
+   - Menguji kitaran kemaskini manual dalam aplikasi pada keluaran seterusnya (termasuk ujian matikan skrin semasa muat turun berjalan dan sahkan auto-pasang berjalan lancar tanpa freeze).
 ================================================================================

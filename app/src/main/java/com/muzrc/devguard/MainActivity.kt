@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
@@ -67,6 +69,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -80,6 +83,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,6 +110,8 @@ import androidx.lifecycle.LifecycleOwner
 import com.muzrc.devguard.data.ActivityLogEntry
 import com.muzrc.devguard.data.GuardPrefs
 import com.muzrc.devguard.service.BankSessionMonitorService
+import com.muzrc.devguard.service.UpdateDownloadService
+import com.muzrc.devguard.service.UpdateDownloadState
 import com.muzrc.devguard.ui.theme.Amber400
 import com.muzrc.devguard.ui.theme.DevGuardTheme
 import com.muzrc.devguard.ui.theme.Emerald400
@@ -113,22 +119,48 @@ import com.muzrc.devguard.ui.theme.Rose400
 import com.muzrc.devguard.util.AdbHelper
 import com.muzrc.devguard.util.AppCatalogHelper
 import com.muzrc.devguard.util.InstalledAppItem
+import com.muzrc.devguard.util.RemoteUpdateInfo
 import com.muzrc.devguard.util.ShortcutHelper
 import com.muzrc.devguard.util.UpdateCheckResult
 import com.muzrc.devguard.util.UpdateChecker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+
+    private val installTriggerNonce = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleIncomingIntent(intent)
         enableEdgeToEdge()
         setContent {
             DevGuardTheme {
-                DevGuardDashboard(lifecycleOwner = this@MainActivity)
+                DevGuardDashboard(
+                    lifecycleOwner = this@MainActivity,
+                    installTriggerNonce = installTriggerNonce.intValue
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_TRIGGER_INSTALL, false) == true) {
+            intent.removeExtra(EXTRA_TRIGGER_INSTALL)
+            installTriggerNonce.intValue += 1
+        }
+    }
+
+    companion object {
+        const val EXTRA_TRIGGER_INSTALL = "extra_trigger_install"
     }
 }
 
@@ -138,7 +170,10 @@ private enum class AppFilterTab {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
+private fun DevGuardDashboard(
+    lifecycleOwner: LifecycleOwner,
+    installTriggerNonce: Int
+) {
     val context = LocalContext.current
     val prefs = remember { GuardPrefs(context) }
     val coroutineScope = rememberCoroutineScope()
@@ -159,6 +194,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
     var activeA11yNames by remember { mutableStateOf(AdbHelper.getReadableAccessibilityServiceNames(context)) }
     var hasActiveA11y by remember { mutableStateOf(AdbHelper.hasAnyActiveAccessibilityService(context)) }
     var hasNotifPerm by remember { mutableStateOf(hasNotificationPermission(context)) }
+    var canInstallApk by remember { mutableStateOf(UpdateChecker.canRequestPackageInstalls(context)) }
 
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
     var loadingApps by remember { mutableStateOf(true) }
@@ -167,6 +203,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
 
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
+    val downloadState by UpdateDownloadService.state.collectAsState()
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -183,6 +220,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
         activeA11yNames = AdbHelper.getReadableAccessibilityServiceNames(context)
         hasActiveA11y = AdbHelper.hasAnyActiveAccessibilityService(context)
         hasNotifPerm = hasNotificationPermission(context)
+        canInstallApk = UpdateChecker.canRequestPackageInstalls(context)
         delaySeconds = prefs.delaySeconds
         autoPauseA11y = prefs.autoPauseAccessibility
         watchedPackages = prefs.getWatchedPackages()
@@ -194,8 +232,32 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                refreshSystemStatus()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    UpdateDownloadService.setAppInForeground(true)
+                    refreshSystemStatus()
+                    // Auto-pasang secara selamat sebaik sahaja pengguna kembali selepas izin diberi atau muat turun selesai semasa skrin off
+                    val currentDl = UpdateDownloadService.state.value
+                    val shouldAutoResumeInstall = when (currentDl) {
+                        is UpdateDownloadState.NeedsInstallPermission ->
+                            UpdateChecker.canRequestPackageInstalls(context)
+                        is UpdateDownloadState.ReadyToInstall ->
+                            !currentDl.autoTriggered
+                        else -> false
+                    }
+                    if (shouldAutoResumeInstall) {
+                        coroutineScope.launch {
+                            delay(320L)
+                            UpdateDownloadService.tryLaunchInstaller(context, forceManual = false)
+                        }
+                    }
+                }
+
+                Lifecycle.Event.ON_PAUSE -> {
+                    UpdateDownloadService.setAppInForeground(false)
+                }
+
+                else -> Unit
             }
         }
         val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -204,12 +266,35 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
         lifecycleOwner.lifecycle.addObserver(observer)
         prefs.registerListener(prefListener)
         onDispose {
+            UpdateDownloadService.setAppInForeground(false)
             lifecycleOwner.lifecycle.removeObserver(observer)
             prefs.unregisterListener(prefListener)
         }
     }
 
+    // Auto-install segera apabila muat turun selesai semasa skrin ON & app di hadapan (dengan lengah 320ms anti-freeze)
+    LaunchedEffect(downloadState) {
+        val current = downloadState
+        if (current is UpdateDownloadState.ReadyToInstall && !current.autoTriggered) {
+            delay(320L)
+            UpdateDownloadService.tryLaunchInstaller(context, forceManual = false)
+        }
+    }
+
+    // Pemasangan apabila pengguna menekan notifikasi "Kemaskini Sedia Dipasang"
+    LaunchedEffect(installTriggerNonce) {
+        if (installTriggerNonce > 0) {
+            delay(300L)
+            UpdateDownloadService.tryLaunchInstaller(context, forceManual = true)
+        }
+    }
+
     LaunchedEffect(Unit) {
+        if (UpdateDownloadService.state.value is UpdateDownloadState.Idle) {
+            withContext(Dispatchers.IO) {
+                UpdateChecker.cleanupOldApks(context)
+            }
+        }
         loadingApps = true
         val apps = withContext(Dispatchers.IO) {
             AppCatalogHelper.loadLaunchableApps(context)
@@ -465,11 +550,13 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                 )
             }
 
-            // 7. GitHub Update Checker & Creator Card
+            // 7. GitHub Update Checker, Background Downloader & Auto-Install Card
             item(key = "update_card") {
                 GitHubUpdateCard(
                     checking = checkingUpdate,
                     result = updateResult,
+                    downloadState = downloadState,
+                    canInstallApk = canInstallApk,
                     onCheckUpdate = {
                         coroutineScope.launch {
                             checkingUpdate = true
@@ -477,7 +564,35 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                             checkingUpdate = false
                         }
                     },
-                    onDownloadApk = { url ->
+                    onStartAutoDownload = { info ->
+                        if (info.apkUrl.isBlank()) {
+                            Toast.makeText(context, "Pautan APK tidak ditemui.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            UpdateDownloadService.startDownload(
+                                context = context,
+                                apkUrl = info.apkUrl,
+                                versionName = info.versionName,
+                                expectedSize = info.sizeBytes
+                            )
+                        }
+                    },
+                    onCancelDownload = {
+                        UpdateDownloadService.cancelDownload(context)
+                    },
+                    onInstallNow = {
+                        val launched = UpdateDownloadService.tryLaunchInstaller(context, forceManual = true)
+                        if (!launched && !UpdateChecker.canRequestPackageInstalls(context)) {
+                            Toast.makeText(
+                                context,
+                                "Benarkan izin pasang APK untuk DevGuard, pemasangan akan sambung automatik.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    onOpenInstallPermission = {
+                        UpdateChecker.openInstallUnknownAppsSettings(context)
+                    },
+                    onOpenInBrowser = { url ->
                         UpdateChecker.openDownloadUrl(context, url)
                     }
                 )
@@ -1190,9 +1305,18 @@ private fun MiniActivityLogCard(
 private fun GitHubUpdateCard(
     checking: Boolean,
     result: UpdateCheckResult?,
+    downloadState: UpdateDownloadState,
+    canInstallApk: Boolean,
     onCheckUpdate: () -> Unit,
-    onDownloadApk: (String) -> Unit
+    onStartAutoDownload: (RemoteUpdateInfo) -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstallNow: () -> Unit,
+    onOpenInstallPermission: () -> Unit,
+    onOpenInBrowser: (String) -> Unit
 ) {
+    val isBusyDownloading = downloadState is UpdateDownloadState.Downloading ||
+        downloadState is UpdateDownloadState.Verifying
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -1202,17 +1326,27 @@ private fun GitHubUpdateCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Rounded.SystemUpdate,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Kemas Kini GitHub & Info",
-                    style = MaterialTheme.typography.titleSmall
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Kemas Kini GitHub & Auto-Install",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
+                StatusPill(
+                    text = if (canInstallApk) "AUTO-PASANG SAH" else "PERLU IZIN",
+                    color = if (canInstallApk) Emerald400 else Amber400
                 )
             }
 
@@ -1224,9 +1358,32 @@ private fun GitHubUpdateCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
+            if (!canInstallApk) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Amber400.copy(alpha = 0.14f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Benarkan 'Pasang apl tidak dikenali' untuk auto-pasang selepas muat turun.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onOpenInstallPermission) {
+                            Text("Tetapan")
+                        }
+                    }
+                }
+            }
+
             OutlinedButton(
                 onClick = onCheckUpdate,
-                enabled = !checking,
+                enabled = !checking && !isBusyDownloading,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (checking) {
@@ -1245,6 +1402,243 @@ private fun GitHubUpdateCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Semak Update dari GitHub")
                 }
+            }
+
+            // Status aktif muat turun latar belakang / sedia dipasang
+            when (downloadState) {
+                is UpdateDownloadState.Downloading -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Memuat turun v${downloadState.versionName}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (downloadState.totalBytes > 0L) {
+                                        "${downloadState.progressPercent}%"
+                                    } else {
+                                        UpdateChecker.formatFileSize(downloadState.downloadedBytes)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            if (downloadState.totalBytes > 0L) {
+                                val fraction = (downloadState.progressPercent / 100f).coerceIn(0f, 1f)
+                                LinearProgressIndicator(
+                                    progress = { fraction },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+
+                            val dlStr = UpdateChecker.formatFileSize(downloadState.downloadedBytes)
+                                .ifBlank { "0.00 MB" }
+                            val totalStr = UpdateChecker.formatFileSize(downloadState.totalBytes)
+                            Text(
+                                text = if (totalStr.isNotEmpty()) {
+                                    "$dlStr / $totalStr • Muat turun kekal berjalan walau skrin ditutup."
+                                } else {
+                                    "$dlStr dimuat turun • Kekal berjalan walau skrin ditutup."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            OutlinedButton(
+                                onClick = onCancelDownload,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Batal Muat Turun")
+                            }
+                        }
+                    }
+                }
+
+                is UpdateDownloadState.Verifying -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Mengesahkan APK v${downloadState.versionName}...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(
+                                text = "Menyemak integriti APK sebelum auto-pasang untuk elak skrin pemasang sangkut.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                is UpdateDownloadState.NeedsInstallPermission -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Amber400.copy(alpha = 0.16f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "APK v${downloadState.versionName} sudah siap dimuat turun!",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Benarkan izin 'Pasang apl tidak dikenali' dahulu. Sebaik sahaja kembali ke DevGuard, pemasangan akan bermula automatik.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onOpenInstallPermission,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.InstallMobile,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Benarkan Izin Pasang APK")
+                            }
+                        }
+                    }
+                }
+
+                is UpdateDownloadState.ReadyToInstall -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Emerald400.copy(alpha = 0.16f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Emerald400,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "APK v${downloadState.versionName} Sedia Dipasang",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = "Fail APK disahkan bersih (${UpdateChecker.formatFileSize(downloadState.totalBytes)}). Jika pemasang tidak terbuka automatik, tekan butang di bawah.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onInstallNow,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.InstallMobile,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Pasang APK Sekarang")
+                            }
+                        }
+                    }
+                }
+
+                is UpdateDownloadState.Error -> {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Rose400.copy(alpha = 0.14f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Warning,
+                                    contentDescription = null,
+                                    tint = Rose400,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = downloadState.message,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        onStartAutoDownload(
+                                            RemoteUpdateInfo(
+                                                versionCode = 0,
+                                                versionName = downloadState.versionName,
+                                                apkUrl = downloadState.apkUrl,
+                                                releaseNotes = "",
+                                                sizeBytes = downloadState.expectedSize,
+                                                updatedAt = ""
+                                            )
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Cuba Semula", fontSize = 12.sp)
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenInBrowser(downloadState.apkUrl) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Pelayar", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                UpdateDownloadState.Idle -> Unit
             }
 
             when (result) {
@@ -1352,9 +1746,9 @@ private fun GitHubUpdateCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (info.apkUrl.isNotBlank()) {
+                            if (info.apkUrl.isNotBlank() && !isBusyDownloading) {
                                 Button(
-                                    onClick = { onDownloadApk(info.apkUrl) },
+                                    onClick = { onStartAutoDownload(info) },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Icon(
@@ -1363,7 +1757,13 @@ private fun GitHubUpdateCard(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Muat Turun APK")
+                                    Text("Muat Turun & Auto-Pasang")
+                                }
+                                TextButton(
+                                    onClick = { onOpenInBrowser(info.apkUrl) },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text("Muat turun di pelayar", fontSize = 12.sp)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
                                         imageVector = Icons.Rounded.OpenInNew,
