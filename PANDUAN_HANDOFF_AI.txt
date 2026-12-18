@@ -95,20 +95,17 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - [PEMBAIKAN 1] Membaiki ralat sintaks baris baharu pada MainActivity.kt & GuardPrefs.kt sehingga binaan APK pertama berjaya.
    - Ujian lapangan bersama MAE mengesahkan MAE menyekat AccessibilityService dan race condition debugging, tetapi melepaskan Developer Options selagi USB/Wireless Debugging dimatikan.
    - [ROMBAKAN V2 — PILIHAN 1] Membuang sepenuhnya AccessibilityService (padam DevGuardAccessibilityService.kt & accessibility_service_config.xml) dan melaksanakan seni bina Safe Launcher + Pin Home Shortcut + Auto-ON via Usage Access + Notifikasi 1-Tap.
-   - [KEMASKINI V2.1 — AUTO-PAUSE ACCESSIBILITY] Menambah kebolehan menyimpan, menjeda, dan mengembalikan semula servis Accessibility sistem (seperti Dpad) secara automatik melalui izin WRITE_SECURE_SETTINGS tanpa root:
-     * AdbHelper.kt: Tambah semakan, bacaan nama aplikasi, fungsi jeda (pauseAccessibilityServices) dan pulih (restoreAccessibilityServices) bagi enabled_accessibility_services & accessibility_enabled serta pintasan Settings Accessibility.
-     * GuardPrefs.kt: Tambah tetapan autoPauseAccessibility (lalai ON), simpanan senarai servis Accessibility asal & status aktif, dan pembersihan sesi automatik.
-     * SafeLaunchActivity.kt: Simpan & matikan USB/Wireless ADB serta servis Accessibility aktif dahulu (tunggu pengesahan sehingga 380–750ms) sebelum melancarkan aplikasi bank.
-     * BankSessionMonitorService.kt: Kemaskini paparan notifikasi dan pulihkan semula ADB + servis Accessibility asal secara automatik (Usage Access) atau melalui butang 1-Tap.
-     * DevGuardTileService.kt: Sokong pemulihan penuh sesi bank (ADB + Accessibility) apabila Quick Tile ditekan semasa sesi bank aktif.
-     * MainActivity.kt: Tambah indikator & suis kawalan 'Auto-Pause Accessibility' bersama paparan senarai servis aktif dan pintasan ke tetapan Accessibility.
+   - [KEMASKINI V2.1 — AUTO-PAUSE ACCESSIBILITY] Menambah kebolehan menyimpan, menjeda, dan memulihkan semula servis Accessibility sistem (seperti Dpad, MacroDroid, Link to Windows) secara automatik melalui izin WRITE_SECURE_SETTINGS (berjaya dibina & dipasang sebagai v1.0.9 dengan Usage Access aktif).
+   - [PEMBAIKAN V2.2 — PIN SHORTCUT & GHOST SHORTCUT] Membaiki ralat "This shortcut already exists" pada launcher Realme UI / ColorOS:
+     * ShortcutHelper.kt: Tukar ID pintasan tetap kepada ID unik berasaskan cap masa bersama extra unik supaya launcher tidak menolak permintaan pin baharu, dan tambah pendaftaran Dynamic Shortcut (pushDynamicShortcut) sebagai sandaran tekan-lama ikon DevGuard untuk seret pintasan terus ke Home Screen.
+     * AndroidManifest.xml: Tambah izin com.android.launcher.permission.INSTALL_SHORTCUT untuk keserasian penuh dengan tetapan pintasan skrin utama OEM (Realme UI / ColorOS).
      * Tiada fail baharu ditambah atau dipadam — struktur tree kekal 21 direktori, 33 fail.
 
 2. SEDANG DILAKSANAKAN:
-   - Mengekstrak DevGuard_AutoPause_Accessibility.zip ke ~/DevGuard di Termux, menyemak status git, dan membuat commit/push dengan rebase ke GitHub Actions untuk membina APK baharu.
+   - Mengekstrak DevGuard_Fix_PinShortcut.zip ke ~/DevGuard di Termux dan membuat commit/push dengan rebase ke GitHub Actions untuk membina APK baharu.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
    - Memasang APK baharu daripada GitHub Releases / butang Semak Update dalam app.
-   - Memastikan izin WRITE_SECURE_SETTINGS & Usage Access kekal aktif dan suis 'Auto-Pause Accessibility' dalam keadaan ON.
-   - Menguji pelancaran MAE melalui shortcut 'MAE • Safe' untuk mengesahkan kedua-dua Dpad (Accessibility) dan USB/Wireless Debugging dimatikan sebelum MAE dibuka dan hidup semula secara automatik / 1-Tap selepas keluar dari MAE.
+   - Memberikan izin WRITE_SECURE_SETTINGS sekali melalui PC (kabel USB + adb shell pm grant) jika belum dibuat.
+   - Menguji butang 'Pin Home' (atau tekan lama ikon DevGuard -> seret 'MAE • Safe' ke Home Screen) dan menguji pelancaran MAE untuk mengesahkan USB Debugging serta Accessibility (Dpad dll.) dijeda dan dipulihkan semula secara automatik.
 ================================================================================
