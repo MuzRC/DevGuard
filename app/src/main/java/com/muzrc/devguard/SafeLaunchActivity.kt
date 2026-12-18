@@ -56,27 +56,59 @@ class SafeLaunchActivity : Activity() {
         val prefs = GuardPrefs(this)
         val currentUsbAdb = AdbHelper.isAdbEnabled(this)
         val currentWifiAdb = AdbHelper.isWifiAdbEnabled(this)
+        val shouldPauseA11y = prefs.autoPauseAccessibility
+        val currentA11yServices = if (shouldPauseA11y) {
+            AdbHelper.getEnabledAccessibilityServices(this)
+        } else {
+            ""
+        }
+        val currentA11yEnabled = if (shouldPauseA11y) {
+            AdbHelper.isAccessibilityEnabled(this)
+        } else {
+            false
+        }
+        val hasActiveA11y = currentA11yServices.isNotBlank() || currentA11yEnabled
 
         if (!prefs.isInBankSession) {
             prefs.isInBankSession = true
             prefs.savedAdbWasOn = currentUsbAdb
             prefs.savedWifiAdbWasOn = currentWifiAdb
+            prefs.savedAccessibilityServices = currentA11yServices
+            prefs.savedAccessibilityWasEnabled = currentA11yEnabled
         } else {
             if (currentUsbAdb) prefs.savedAdbWasOn = true
             if (currentWifiAdb) prefs.savedWifiAdbWasOn = true
+            if (shouldPauseA11y && currentA11yServices.isNotBlank()) {
+                val existing = prefs.savedAccessibilityServices
+                prefs.savedAccessibilityServices = if (existing.isBlank()) {
+                    currentA11yServices
+                } else {
+                    (existing.split(":") + currentA11yServices.split(":"))
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .joinToString(":")
+                }
+            }
+            if (shouldPauseA11y && currentA11yEnabled) {
+                prefs.savedAccessibilityWasEnabled = true
+            }
         }
         prefs.activeBankPackage = targetPkg
         prefs.pendingRestoreAtMillis = 0L
 
-        var disabledAny = false
-        if (currentUsbAdb) {
-            if (AdbHelper.setAdbEnabled(this, false)) {
-                disabledAny = true
-            }
+        var disabledAdb = false
+        if (currentUsbAdb && AdbHelper.setAdbEnabled(this, false)) {
+            disabledAdb = true
         }
-        if (currentWifiAdb) {
-            if (AdbHelper.setWifiAdbEnabled(this, false)) {
-                disabledAny = true
+        if (currentWifiAdb && AdbHelper.setWifiAdbEnabled(this, false)) {
+            disabledAdb = true
+        }
+
+        var disabledA11y = false
+        if (shouldPauseA11y && hasActiveA11y) {
+            if (AdbHelper.pauseAccessibilityServices(this)) {
+                disabledA11y = true
             }
         }
 
@@ -85,18 +117,27 @@ class SafeLaunchActivity : Activity() {
             override fun run() {
                 if (launched || isFinishing) return
                 val elapsed = System.currentTimeMillis() - startTime
-                val allOff = !AdbHelper.isAdbEnabled(this@SafeLaunchActivity) &&
+                val adbAllOff = !AdbHelper.isAdbEnabled(this@SafeLaunchActivity) &&
                     !AdbHelper.isWifiAdbEnabled(this@SafeLaunchActivity)
+                val a11yAllOff = !shouldPauseA11y ||
+                    !AdbHelper.hasAnyActiveAccessibilityService(this@SafeLaunchActivity)
 
-                val minWaitMs = if (disabledAny) 220L else 60L
-                val maxWaitMs = 500L
+                val minWaitMs = when {
+                    disabledA11y -> 380L
+                    disabledAdb -> 220L
+                    else -> 60L
+                }
+                val maxWaitMs = 750L
 
-                if ((allOff && elapsed >= minWaitMs) || elapsed >= maxWaitMs) {
+                if ((adbAllOff && a11yAllOff && elapsed >= minWaitMs) || elapsed >= maxWaitMs) {
                     launched = true
-                    prefs.appendLog(
-                        if (disabledAny) "$targetLabel dilancar selamat → ADB OFF"
-                        else "$targetLabel dilancar selamat (ADB sedia mati)"
-                    )
+                    val logText = when {
+                        disabledAdb && disabledA11y -> "$targetLabel dilancar selamat → ADB & Accessibility OFF"
+                        disabledA11y -> "$targetLabel dilancar selamat → Accessibility OFF"
+                        disabledAdb -> "$targetLabel dilancar selamat → ADB OFF"
+                        else -> "$targetLabel dilancar selamat (ADB & Accessibility sedia mati)"
+                    }
+                    prefs.appendLog(logText)
                     BankSessionMonitorService.startSession(
                         context = this@SafeLaunchActivity,
                         targetPackage = targetPkg,

@@ -24,6 +24,13 @@ class DevGuardTileService : TileService() {
             return
         }
 
+        val prefs = GuardPrefs(this)
+        if (prefs.isInBankSession) {
+            BankSessionMonitorService.triggerRestoreNow(this)
+            syncTileUi()
+            return
+        }
+
         val currentAdb = AdbHelper.isAdbEnabled(this)
         val nextAdb = !currentAdb
 
@@ -32,7 +39,7 @@ class DevGuardTileService : TileService() {
             AdbHelper.setWifiAdbEnabled(this, false)
         }
         if (changed) {
-            GuardPrefs(this).appendLog(
+            prefs.appendLog(
                 if (nextAdb) "Quick Tile → USB Debugging ON"
                 else "Quick Tile → USB Debugging OFF"
             )
@@ -43,6 +50,7 @@ class DevGuardTileService : TileService() {
     private fun syncTileUi() {
         val tile = qsTile ?: return
         val hasPerm = AdbHelper.hasSecureSettingsPermission(this)
+        val inBankSession = GuardPrefs(this).isInBankSession
         val adbOn = AdbHelper.isAdbEnabled(this)
         val wifiAdbOn = AdbHelper.isWifiAdbEnabled(this)
 
@@ -51,6 +59,11 @@ class DevGuardTileService : TileService() {
             tile.state = Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.subtitle = "Perlu Izin"
+            }
+        } else if (inBankSession) {
+            tile.state = Tile.STATE_INACTIVE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "SESI BANK"
             }
         } else if (adbOn || wifiAdbOn) {
             tile.state = Tile.STATE_ACTIVE

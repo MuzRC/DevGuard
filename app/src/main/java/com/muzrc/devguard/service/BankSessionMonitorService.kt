@@ -67,8 +67,8 @@ class BankSessionMonitorService : Service() {
             ACTION_RESTORE_NOW -> {
                 startForegroundCompat(
                     buildNotification(
-                        title = "DevGuard — Menghidupkan ADB...",
-                        content = "Mengembalikan tetapan USB Debugging"
+                        title = "DevGuard — Mengembalikan Tetapan...",
+                        content = "Menghidupkan semula ADB & Accessibility"
                     )
                 )
                 restoreAndStop(manualTrigger = true)
@@ -91,10 +91,15 @@ class BankSessionMonitorService : Service() {
                 prefs.pendingRestoreAtMillis = 0L
 
                 val hasUsage = AdbHelper.hasUsageStatsPermission(this)
-                val subtitle = if (hasUsage) {
-                    "ADB dimatikan • Auto-ON aktif bila selesai"
+                val pausedLabel = if (prefs.hasSavedAccessibilityToRestore()) {
+                    "ADB & Accessibility dijeda"
                 } else {
-                    "ADB dimatikan • Tekan butang bawah bila selesai"
+                    "ADB dimatikan"
+                }
+                val subtitle = if (hasUsage) {
+                    "$pausedLabel • Auto-ON aktif bila selesai"
+                } else {
+                    "$pausedLabel • Tekan butang bawah bila selesai"
                 }
                 startForegroundCompat(
                     buildNotification(
@@ -134,11 +139,17 @@ class BankSessionMonitorService : Service() {
             return
         }
 
+        val pausedLabel = if (prefs.hasSavedAccessibilityToRestore()) {
+            "ADB & Accessibility dijeda"
+        } else {
+            "ADB dimatikan"
+        }
+
         if (!AdbHelper.hasUsageStatsPermission(this)) {
             monitoring = false
             updateNotification(
                 title = "DevGuard — Sesi $targetLabel Aktif",
-                content = "ADB dimatikan • Tekan 'ON Balik Sekarang' bila selesai"
+                content = "$pausedLabel • Tekan 'ON Balik Sekarang' bila selesai"
             )
             return
         }
@@ -164,7 +175,7 @@ class BankSessionMonitorService : Service() {
                 prefs.pendingRestoreAtMillis = 0L
                 updateNotification(
                     title = "DevGuard — Sesi $targetLabel Aktif",
-                    content = "Kembali ke $targetLabel • ADB kekal dimatikan"
+                    content = "Kembali ke $targetLabel • $pausedLabel"
                 )
             }
             return
@@ -189,7 +200,7 @@ class BankSessionMonitorService : Service() {
         } else {
             updateNotification(
                 title = "DevGuard — Keluar dari $targetLabel",
-                content = "ADB akan ON balik dalam ${remainingSec}s"
+                content = "Tetapan akan ON balik dalam ${remainingSec}s"
             )
         }
     }
@@ -242,6 +253,9 @@ class BankSessionMonitorService : Service() {
 
         val shouldRestoreUsb = prefs.savedAdbWasOn
         val shouldRestoreWifi = prefs.savedWifiAdbWasOn
+        val savedA11yServices = prefs.savedAccessibilityServices
+        val savedA11yWasEnabled = prefs.savedAccessibilityWasEnabled
+        val shouldRestoreA11y = savedA11yServices.isNotBlank() || savedA11yWasEnabled
         val prevPkg = prefs.activeBankPackage ?: targetPackage
         val appName = if (prevPkg.isNotBlank()) {
             AppCatalogHelper.getAppLabel(this, prevPkg)
@@ -254,6 +268,7 @@ class BankSessionMonitorService : Service() {
         if (AdbHelper.hasSecureSettingsPermission(this)) {
             var restoredUsb = false
             var restoredWifi = false
+            var restoredA11y = false
 
             if (shouldRestoreUsb && !AdbHelper.isAdbEnabled(this)) {
                 restoredUsb = AdbHelper.setAdbEnabled(this, true)
@@ -261,24 +276,32 @@ class BankSessionMonitorService : Service() {
             if (shouldRestoreWifi && !AdbHelper.isWifiAdbEnabled(this)) {
                 restoredWifi = AdbHelper.setWifiAdbEnabled(this, true)
             }
-            // Jika manual ditekan walau kedua-dua status asal tidak tersimpan, hidupkan USB Debugging
-            if (manualTrigger && !shouldRestoreUsb && !shouldRestoreWifi && !AdbHelper.isAdbEnabled(this)) {
+            if (shouldRestoreA11y) {
+                restoredA11y = AdbHelper.restoreAccessibilityServices(
+                    context = this,
+                    services = savedA11yServices,
+                    enableFlag = true
+                )
+            }
+            // Jika manual ditekan walau tiada status asal tersimpan, hidupkan USB Debugging
+            if (manualTrigger && !shouldRestoreUsb && !shouldRestoreWifi && !shouldRestoreA11y && !AdbHelper.isAdbEnabled(this)) {
                 restoredUsb = AdbHelper.setAdbEnabled(this, true)
             }
 
+            val restoredItems = mutableListOf<String>()
+            if (restoredUsb) restoredItems.add("USB ADB")
+            if (restoredWifi) restoredItems.add("Wireless ADB")
+            if (restoredA11y) restoredItems.add("Accessibility")
+
             val suffix = if (manualTrigger) " (1-Tap)" else " (Auto)"
-            when {
-                restoredUsb && restoredWifi ->
-                    prefs.appendLog("Selesai $appName → USB & Wireless ADB ON balik$suffix")
-                restoredUsb ->
-                    prefs.appendLog("Selesai $appName → USB Debugging ON balik$suffix")
-                restoredWifi ->
-                    prefs.appendLog("Selesai $appName → Wireless ADB ON balik$suffix")
-                else ->
-                    prefs.appendLog("Sesi $appName ditamatkan$suffix")
+            if (restoredItems.isNotEmpty()) {
+                prefs.appendLog("Selesai $appName → ${restoredItems.joinToString(" & ")} ON balik$suffix")
+            } else {
+                prefs.appendLog("Sesi $appName ditamatkan$suffix")
             }
         }
 
+        AdbHelper.requestTileRefresh(this)
         stopServiceCleanly()
     }
 
@@ -346,7 +369,7 @@ class BankSessionMonitorService : Service() {
             "Sesi Selamat DevGuard",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Paparan status sesi bank aktif dan butang pantas hidupkan semula ADB."
+            description = "Paparan status sesi bank aktif dan butang pantas hidupkan semula ADB & Accessibility."
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)

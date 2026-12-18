@@ -120,6 +120,116 @@ object AdbHelper {
         }
     }
 
+    fun getEnabledAccessibilityServices(context: Context): String {
+        return try {
+            Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            )?.trim().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun getEnabledAccessibilityServiceList(context: Context): List<String> {
+        val raw = getEnabledAccessibilityServices(context)
+        if (raw.isBlank()) return emptyList()
+        return raw.split(":")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+    }
+
+    fun isAccessibilityEnabled(context: Context): Boolean {
+        return try {
+            Settings.Secure.getInt(
+                context.contentResolver,
+                Settings.Secure.ACCESSIBILITY_ENABLED,
+                0
+            ) == 1
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun hasAnyActiveAccessibilityService(context: Context): Boolean {
+        return getEnabledAccessibilityServiceList(context).isNotEmpty() || isAccessibilityEnabled(context)
+    }
+
+    fun getReadableAccessibilityServiceNames(context: Context): List<String> {
+        return getEnabledAccessibilityServiceList(context)
+            .map { component ->
+                val pkg = component.substringBefore('/').trim()
+                if (pkg.isNotBlank()) {
+                    AppCatalogHelper.getAppLabel(context, pkg)
+                } else {
+                    component
+                }
+            }
+            .distinct()
+    }
+
+    fun pauseAccessibilityServices(context: Context): Boolean {
+        if (!hasSecureSettingsPermission(context)) return false
+        return try {
+            val cleared = Settings.Secure.putString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                ""
+            )
+            val disabled = Settings.Secure.putInt(
+                context.contentResolver,
+                Settings.Secure.ACCESSIBILITY_ENABLED,
+                0
+            )
+            requestTileRefresh(context)
+            cleared || disabled
+        } catch (_: SecurityException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun restoreAccessibilityServices(
+        context: Context,
+        services: String,
+        enableFlag: Boolean = true
+    ): Boolean {
+        if (!hasSecureSettingsPermission(context)) return false
+        val savedList = services.split(":")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        val currentList = getEnabledAccessibilityServiceList(context)
+        val merged = LinkedHashSet<String>().apply {
+            addAll(currentList)
+            addAll(savedList)
+        }.joinToString(":")
+
+        return try {
+            val wroteServices = if (merged.isNotBlank()) {
+                Settings.Secure.putString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                    merged
+                )
+            } else {
+                true
+            }
+            val shouldEnable = enableFlag && (merged.isNotBlank() || enableFlag)
+            val wroteFlag = Settings.Secure.putInt(
+                context.contentResolver,
+                Settings.Secure.ACCESSIBILITY_ENABLED,
+                if (shouldEnable) 1 else 0
+            )
+            requestTileRefresh(context)
+            wroteServices && wroteFlag
+        } catch (_: SecurityException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun getGrantCommand(context: Context): String {
         return "adb shell pm grant ${context.packageName} android.permission.WRITE_SECURE_SETTINGS"
     }
@@ -136,6 +246,13 @@ object AdbHelper {
             }
             runCatching { context.startActivity(fallback) }
         }
+    }
+
+    fun openAccessibilitySettings(context: Context) {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
     }
 
     fun openAppDetailsSettings(context: Context) {

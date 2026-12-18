@@ -28,6 +28,10 @@ class GuardPrefs(context: Context) {
         get() = prefs.getInt(KEY_DELAY_SECONDS, 10)
         set(value) = prefs.edit().putInt(KEY_DELAY_SECONDS, value.coerceIn(0, 60)).apply()
 
+    var autoPauseAccessibility: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_PAUSE_A11Y, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_PAUSE_A11Y, value).apply()
+
     var isInBankSession: Boolean
         get() = prefs.getBoolean(KEY_IS_IN_BANK, false)
         set(value) = prefs.edit().putBoolean(KEY_IS_IN_BANK, value).apply()
@@ -44,9 +48,21 @@ class GuardPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_SAVED_WIFI_ADB_ON, false)
         set(value) = prefs.edit().putBoolean(KEY_SAVED_WIFI_ADB_ON, value).apply()
 
+    var savedAccessibilityServices: String
+        get() = prefs.getString(KEY_SAVED_A11Y_SERVICES, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SAVED_A11Y_SERVICES, value.trim()).apply()
+
+    var savedAccessibilityWasEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SAVED_A11Y_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_SAVED_A11Y_ENABLED, value).apply()
+
     var pendingRestoreAtMillis: Long
         get() = prefs.getLong(KEY_PENDING_RESTORE_AT, 0L)
         set(value) = prefs.edit().putLong(KEY_PENDING_RESTORE_AT, value).apply()
+
+    fun hasSavedAccessibilityToRestore(): Boolean {
+        return savedAccessibilityServices.isNotBlank() || savedAccessibilityWasEnabled
+    }
 
     fun getWatchedPackages(): Set<String> {
         val rawSet = prefs.getStringSet(KEY_WATCHED_APPS, emptySet()) ?: emptySet()
@@ -77,6 +93,8 @@ class GuardPrefs(context: Context) {
             .remove(KEY_ACTIVE_BANK_PKG)
             .putBoolean(KEY_SAVED_ADB_ON, false)
             .putBoolean(KEY_SAVED_WIFI_ADB_ON, false)
+            .remove(KEY_SAVED_A11Y_SERVICES)
+            .putBoolean(KEY_SAVED_A11Y_ENABLED, false)
             .putLong(KEY_PENDING_RESTORE_AT, 0L)
             .apply()
     }
@@ -114,11 +132,14 @@ class GuardPrefs(context: Context) {
     companion object {
         private const val PREFS_NAME = "devguard_prefs"
         private const val KEY_DELAY_SECONDS = "delay_seconds"
+        private const val KEY_AUTO_PAUSE_A11Y = "auto_pause_accessibility_v1"
         private const val KEY_WATCHED_APPS = "watched_apps_v1"
         private const val KEY_IS_IN_BANK = "is_in_bank_session"
         private const val KEY_ACTIVE_BANK_PKG = "active_bank_pkg"
         private const val KEY_SAVED_ADB_ON = "saved_adb_was_on"
         private const val KEY_SAVED_WIFI_ADB_ON = "saved_wifi_adb_was_on"
+        private const val KEY_SAVED_A11Y_SERVICES = "saved_a11y_services"
+        private const val KEY_SAVED_A11Y_ENABLED = "saved_a11y_was_enabled"
         private const val KEY_PENDING_RESTORE_AT = "pending_restore_at"
         private const val KEY_ACTIVITY_LOGS = "activity_logs_v1"
         private const val MAX_LOGS = 15

@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -143,9 +144,11 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
     val coroutineScope = rememberCoroutineScope()
 
     var delaySeconds by remember { mutableIntStateOf(prefs.delaySeconds) }
+    var autoPauseA11y by remember { mutableStateOf(prefs.autoPauseAccessibility) }
     var watchedPackages by remember { mutableStateOf(prefs.getWatchedPackages()) }
     var logs by remember { mutableStateOf(prefs.getLogs()) }
     var isInBankSession by remember { mutableStateOf(prefs.isInBankSession) }
+    var hasSavedA11y by remember { mutableStateOf(prefs.hasSavedAccessibilityToRestore()) }
     var activeBankPkg by remember { mutableStateOf(prefs.activeBankPackage) }
 
     var hasSecurePerm by remember { mutableStateOf(AdbHelper.hasSecureSettingsPermission(context)) }
@@ -153,6 +156,8 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
     var adbEnabled by remember { mutableStateOf(AdbHelper.isAdbEnabled(context)) }
     var wifiAdbEnabled by remember { mutableStateOf(AdbHelper.isWifiAdbEnabled(context)) }
     var devOptionsEnabled by remember { mutableStateOf(AdbHelper.isDevOptionsEnabled(context)) }
+    var activeA11yNames by remember { mutableStateOf(AdbHelper.getReadableAccessibilityServiceNames(context)) }
+    var hasActiveA11y by remember { mutableStateOf(AdbHelper.hasAnyActiveAccessibilityService(context)) }
     var hasNotifPerm by remember { mutableStateOf(hasNotificationPermission(context)) }
 
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
@@ -175,11 +180,15 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
         adbEnabled = AdbHelper.isAdbEnabled(context)
         wifiAdbEnabled = AdbHelper.isWifiAdbEnabled(context)
         devOptionsEnabled = AdbHelper.isDevOptionsEnabled(context)
+        activeA11yNames = AdbHelper.getReadableAccessibilityServiceNames(context)
+        hasActiveA11y = AdbHelper.hasAnyActiveAccessibilityService(context)
         hasNotifPerm = hasNotificationPermission(context)
         delaySeconds = prefs.delaySeconds
+        autoPauseA11y = prefs.autoPauseAccessibility
         watchedPackages = prefs.getWatchedPackages()
         logs = prefs.getLogs()
         isInBankSession = prefs.isInBankSession
+        hasSavedA11y = prefs.hasSavedAccessibilityToRestore()
         activeBankPkg = prefs.activeBankPackage
     }
 
@@ -249,7 +258,7 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME} • Safe Launcher (Tanpa Accessibility)",
+                                text = "v${BuildConfig.VERSION_NAME} • Safe Launcher + Auto-Pause",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -284,7 +293,9 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
             item(key = "hero_card") {
                 SafeLauncherHeroCard(
                     watchedCount = watchedPackages.size,
+                    autoPauseA11y = autoPauseA11y,
                     isInBankSession = isInBankSession,
+                    hasSavedA11y = hasSavedA11y,
                     activeBankName = activeBankPkg?.let { AppCatalogHelper.getAppLabel(context, it) },
                     hasUsagePerm = hasUsagePerm,
                     onRestoreNow = {
@@ -294,12 +305,17 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                 )
             }
 
-            // 2. 3-Indicator Status & Quick Controls Card (NO Accessibility!)
+            // 2. System Status & Quick Controls Card
             item(key = "status_card") {
                 SystemStatusCard(
                     adbEnabled = adbEnabled,
                     wifiAdbEnabled = wifiAdbEnabled,
                     devOptionsEnabled = devOptionsEnabled,
+                    autoPauseA11y = autoPauseA11y,
+                    activeA11yNames = activeA11yNames,
+                    hasActiveA11y = hasActiveA11y,
+                    isInBankSession = isInBankSession,
+                    hasSavedA11y = hasSavedA11y,
                     hasUsagePerm = hasUsagePerm,
                     hasSecurePerm = hasSecurePerm,
                     grantCommand = AdbHelper.getGrantCommand(context),
@@ -322,6 +338,15 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
                         }
                         refreshSystemStatus()
                     },
+                    onToggleAutoPauseA11y = { enabled ->
+                        prefs.autoPauseAccessibility = enabled
+                        autoPauseA11y = enabled
+                        prefs.appendLog(
+                            if (enabled) "Auto-Pause Accessibility → ON"
+                            else "Auto-Pause Accessibility → OFF"
+                        )
+                    },
+                    onOpenAccessibilitySettings = { AdbHelper.openAccessibilitySettings(context) },
                     onOpenUsageAccess = { AdbHelper.openUsageAccessSettings(context) },
                     onOpenDevSettings = { AdbHelper.openDeveloperSettings(context) },
                     onCopyAdbCommand = {
@@ -468,7 +493,9 @@ private fun DevGuardDashboard(lifecycleOwner: LifecycleOwner) {
 @Composable
 private fun SafeLauncherHeroCard(
     watchedCount: Int,
+    autoPauseA11y: Boolean,
     isInBankSession: Boolean,
+    hasSavedA11y: Boolean,
     activeBankName: String?,
     hasUsagePerm: Boolean,
     onRestoreNow: () -> Unit
@@ -487,8 +514,13 @@ private fun SafeLauncherHeroCard(
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
+            val pauseDesc = if (autoPauseA11y) {
+                "Matikan USB/Wireless ADB & jeda servis Accessibility lain dahulu sebelum lancar bank ($watchedCount app dipilih)."
+            } else {
+                "Matikan USB & Wireless ADB dahulu sebelum lancar bank ($watchedCount app dipilih)."
+            }
             Text(
-                text = "Matikan USB & Wireless ADB dahulu sebelum lancar bank ($watchedCount app dipilih). Bebas Accessibility Service sepenuhnya.",
+                text = "$pauseDesc DevGuard sendiri bebas Accessibility Service.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -514,8 +546,9 @@ private fun SafeLauncherHeroCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        val pausedState = if (hasSavedA11y) "ADB & Accessibility dijeda" else "ADB dijeda"
                         Text(
-                            text = "Sesi aktif: ${activeBankName ?: "Aplikasi bank"} (ADB dijeda)",
+                            text = "Sesi aktif: ${activeBankName ?: "Aplikasi bank"} ($pausedState)",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f)
@@ -538,10 +571,17 @@ private fun SystemStatusCard(
     adbEnabled: Boolean,
     wifiAdbEnabled: Boolean,
     devOptionsEnabled: Boolean,
+    autoPauseA11y: Boolean,
+    activeA11yNames: List<String>,
+    hasActiveA11y: Boolean,
+    isInBankSession: Boolean,
+    hasSavedA11y: Boolean,
     hasUsagePerm: Boolean,
     hasSecurePerm: Boolean,
     grantCommand: String,
     onToggleAdbManual: (Boolean) -> Unit,
+    onToggleAutoPauseA11y: (Boolean) -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenDevSettings: () -> Unit,
     onCopyAdbCommand: () -> Unit
@@ -605,7 +645,79 @@ private fun SystemStatusCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
-            // Indicator 2: Usage Access (Auto-ON Balik)
+            // Indicator 2: Auto-Pause Accessibility Services
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    StatusIconBadge(
+                        icon = Icons.Rounded.AccessibilityNew,
+                        tint = when {
+                            autoPauseA11y -> Emerald400
+                            hasActiveA11y -> Amber400
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Auto-Pause Accessibility",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            StatusPill(
+                                text = if (autoPauseA11y) "ON" else "OFF",
+                                color = if (autoPauseA11y) Emerald400 else MaterialTheme.colorScheme.outline
+                            )
+                        }
+                        val a11ySubtitle = when {
+                            activeA11yNames.isNotEmpty() ->
+                                "Aktif sekarang: ${activeA11yNames.joinToString(", ")}"
+                            hasActiveA11y ->
+                                "Servis Accessibility sistem aktif"
+                            isInBankSession && hasSavedA11y ->
+                                "Dijeda sementara sepanjang sesi bank"
+                            else ->
+                                "Tiada servis Accessibility aktif sekarang"
+                        }
+                        Text(
+                            text = a11ySubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenAccessibilitySettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInNew,
+                            contentDescription = "Buka tetapan Accessibility",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Switch(
+                        checked = autoPauseA11y,
+                        enabled = hasSecurePerm,
+                        onCheckedChange = onToggleAutoPauseA11y
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+            // Indicator 3: Usage Access (Auto-ON Balik)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -634,7 +746,7 @@ private fun SystemStatusCard(
                             )
                         }
                         Text(
-                            text = "Kesan bila keluar bank untuk Auto-ON ADB balik",
+                            text = "Kesan bila keluar bank untuk Auto-ON tetapan balik",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -650,7 +762,7 @@ private fun SystemStatusCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
-            // Indicator 3: WRITE_SECURE_SETTINGS
+            // Indicator 4: WRITE_SECURE_SETTINGS
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -680,7 +792,7 @@ private fun SystemStatusCard(
                         }
                         Text(
                             text = if (hasSecurePerm) {
-                                "Sedia kawal suis ADB automatik"
+                                "Sedia kawal suis ADB & Accessibility automatik"
                             } else {
                                 "Perlu beri izin sekali melalui ADB"
                             },
