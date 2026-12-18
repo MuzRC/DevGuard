@@ -1,10 +1,10 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.7",
-  "latestVersion": "1.0.7",
-  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.7/DevGuard-v1.0.7-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.7/DevGuard-v1.0.7-signed.apk",
+  "versionCode": 9,
+  "versionName": "1.0.9",
+  "latestVersion": "1.0.9",
+  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.9/DevGuard-v1.0.9-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.9/DevGuard-v1.0.9-signed.apk",
   "size": 2445598,
-  "releaseNotes": "- Memperkenalkan ciri Pintasan Selamat (Safe Shortcut) baharu untuk pengalaman yang lebih lancar.\n- Penambahbaikan pada pemantauan sesi aplikasi perbankan untuk perlindungan yang lebih baik.\n- Menambah akses pantas melalui notifikasi 1-Tap.\n- Peningkatan prestasi dan kestabilan keseluruhan aplikasi.",
-  "updatedAt": "2026-12-15"
+  "releaseNotes": "- Menambah ciri jeda dan pemulihan automatik untuk tetapan kebolehaksesan semasa anda menggunakan aplikasi perbankan bagi meningkatkan keselamatan.\n- Menambah baik kelancaran sambungan dan kawalan sistem untuk pengalaman penggunaan yang lebih lancar.\n- Mengemas kini tetapan aplikasi untuk pengurusan perlindungan yang lebih mudah.",
+  "updatedAt": "2026-12-18"
 }
