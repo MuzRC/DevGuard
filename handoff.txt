@@ -105,35 +105,28 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - [PEMBAIKAN V2.2 — PIN SHORTCUT & GHOST SHORTCUT] Membaiki ralat "This shortcut already exists" pada ShortcutHelper.kt & AndroidManifest.xml (ID unik + Dynamic Shortcut sandaran); disahkan selesai oleh pengguna.
    - [KEMASKINI V2.3 — PERKARA 8: AUTO-UPDATE LATAR BELAKANG & ANTI-FREEZE INSTALL] Melaksanakan sistem kemaskini manual penuh dalam aplikasi melalui UpdateDownloadService.kt (ForegroundService dataSync + PARTIAL_WAKE_LOCK + WifiLock untuk muat turun skrin OFF), UpdateChecker.kt (pengesahan integriti APK + FileProvider), dan MainActivity.kt (lengah selamat 320ms anti-freeze).
    - [KEMASKINI HANDOFF] Menukar nama fail panduan daripada PANDUAN_HANDOFF_AI.txt kepada handoff.txt dan menambah Perkara 9 (rekod perubahan struktur fail).
-   - [KEMASKINI V2.4 — KERJASAMA DEVGUARD <-> ADBAUTOMY (DIJANA DALAM ZIP)]:
-     * app/src/main/AndroidManifest.xml: Menambah <package android:name="com.muzrc.adbautomy" /> dalam <queries> untuk keterlihatan pakej Android 11+.
-     * app/src/main/java/com/muzrc/devguard/util/AdbHelper.kt: Menambah isAdbAutoMyInstalled(), openAdbAutoMyApp(), notifyAdbAutoMyPause() (broadcast com.muzrc.adbautomy.ACTION_PAUSE bersama pause_minutes=30, pause_reason, disable_adb_now=true), dan notifyAdbAutoMyResume() (broadcast com.muzrc.adbautomy.ACTION_RESUME).
-     * app/src/main/java/com/muzrc/devguard/SafeLaunchActivity.kt: Menghantar isyarat ACTION_PAUSE ke ADBAutoMY sebelum mematikan ADB & melancarkan aplikasi bank.
-     * app/src/main/java/com/muzrc/devguard/service/BankSessionMonitorService.kt: Menghantar isyarat ACTION_RESUME ke ADBAutoMY dalam restoreAndStop() apabila sesi bank tamat (auto/1-Tap/Quick Tile) supaya ADBAutoMY menyambung semula Wireless ADB & Shizuku.
-     * app/src/main/java/com/muzrc/devguard/MainActivity.kt: Menambah penunjuk status "Kerjasama ADBAutoMY" (TERHUBUNG / DIJEDA / TIADA) dan butang pintas buka ADBAutoMY dalam kad Status Sistem & Kawalan Pantas.
-     * handoff.txt: Dikemaskini lengkap dengan rekod V2.4.
+   - [KEMASKINI V2.4 — KERJASAMA DEVGUARD <-> ADBAUTOMY]: Menambah <package android:name="com.muzrc.adbautomy" /> dalam AndroidManifest.xml, fungsi penghantar broadcast ACTION_PAUSE & ACTION_RESUME dalam AdbHelper.kt, pencetus jeda automatik dalam SafeLaunchActivity.kt, pencetus sambung semula dalam BankSessionMonitorService.kt, serta penunjuk status "Kerjasama ADBAutoMY" (TERHUBUNG / DIJEDA / TIADA) dalam MainActivity.kt.
+   - [PEMBAIKAN V2.4.1 — SINTAKS BARIS BAHARU MAINACTIVITY (DIJANA DALAM ZIP)]:
+     * app/src/main/java/com/muzrc/devguard/MainActivity.kt: Membaiki ralat kompilasi :app:compileReleaseKotlin pada baris 1436–1440 (GitHubUpdateCard) dengan memulihkan aksara \n yang sah dalam rentetan teks maklumat versi tanpa menjejaskan kerjasama ADBAutoMY atau In-App Updater (Perkara 8).
+     * handoff.txt: Dikemaskini dengan rekod pembaikan V2.4.1.
 
 2. SEDANG DILAKSANAKAN:
-   - Ekstrak DevGuard_V2.4_ADBAutoMY.zip ke ~/DevGuard di Termux, padam PANDUAN_HANDOFF_AI.txt jika masih wujud, dan push ke GitHub (branch main) supaya GitHub Actions membina APK V2.4 baharu.
+   - Ekstrak DevGuard_V2.4.1_Fix.zip ke ~/DevGuard di Termux, push ke GitHub (branch main), dan sahkan binaan GitHub Actions (assembleRelease) lulus hijau.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
    - Mengemaskini DevGuard (melalui In-App Updater atau APK dari GitHub Releases) dan ADBAutoMY (Fasa 5) pada peranti.
    - Ujian lapangan kitaran penuh: buka app bank melalui Safe Shortcut DevGuard -> sahkan ADBAutoMY masuk Mod Jeda automatik (Wireless ADB & Shizuku dilangkau) -> keluar app bank -> sahkan DevGuard hantar ACTION_RESUME -> ADBAutoMY aktifkan semula Wireless Debugging & hantar START ke Shizuku.
 
 ================================================================================
-REKOD PERUBAHAN STRUKTUR FAIL (KEMASKINI V2.4 — KERJASAMA ADBAUTOMY)
+REKOD PERUBAHAN STRUKTUR FAIL (PEMBAIKAN V2.4.1 — FIX SINTAKS MAINACTIVITY)
 ================================================================================
 [DITAMBAH]
-- Tiada (handoff.txt menggantikan PANDUAN_HANDOFF_AI.txt; jumlah kekal 21 direktori, 35 fail)
+- Tiada (jumlah struktur terkunci kekal 21 direktori, 35 fail)
 
 [DIUBAH]
-- app/src/main/AndroidManifest.xml
-- app/src/main/java/com/muzrc/devguard/util/AdbHelper.kt
-- app/src/main/java/com/muzrc/devguard/SafeLaunchActivity.kt
-- app/src/main/java/com/muzrc/devguard/service/BankSessionMonitorService.kt
 - app/src/main/java/com/muzrc/devguard/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]
-- PANDUAN_HANDOFF_AI.txt (jika belum dipadam sebelum ini)
+- Tiada
 ================================================================================
