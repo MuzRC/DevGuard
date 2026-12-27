@@ -265,6 +265,8 @@ class BankSessionMonitorService : Service() {
 
         prefs.clearBankSession()
 
+        val restoredItems = mutableListOf<String>()
+
         if (AdbHelper.hasSecureSettingsPermission(this)) {
             var restoredUsb = false
             var restoredWifi = false
@@ -288,17 +290,22 @@ class BankSessionMonitorService : Service() {
                 restoredUsb = AdbHelper.setAdbEnabled(this, true)
             }
 
-            val restoredItems = mutableListOf<String>()
             if (restoredUsb) restoredItems.add("USB ADB")
             if (restoredWifi) restoredItems.add("Wireless ADB")
             if (restoredA11y) restoredItems.add("Accessibility")
+        }
 
-            val suffix = if (manualTrigger) " (1-Tap)" else " (Auto)"
-            if (restoredItems.isNotEmpty()) {
-                prefs.appendLog("Selesai $appName → ${restoredItems.joinToString(" & ")} ON balik$suffix")
-            } else {
-                prefs.appendLog("Sesi $appName ditamatkan$suffix")
-            }
+        // Hantar isyarat sambung semula kepada ADBAutoMY supaya ia aktifkan semula Wireless ADB & Shizuku
+        val resumedAdbAutoMy = AdbHelper.notifyAdbAutoMyResume(this)
+        if (resumedAdbAutoMy) {
+            restoredItems.add("ADBAutoMY")
+        }
+
+        val suffix = if (manualTrigger) " (1-Tap)" else " (Auto)"
+        if (restoredItems.isNotEmpty()) {
+            prefs.appendLog("Selesai $appName → ${restoredItems.joinToString(" & ")} ON balik$suffix")
+        } else {
+            prefs.appendLog("Sesi $appName ditamatkan$suffix")
         }
 
         AdbHelper.requestTileRefresh(this)

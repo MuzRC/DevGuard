@@ -97,6 +97,14 @@ class SafeLaunchActivity : Activity() {
         prefs.activeBankPackage = targetPkg
         prefs.pendingRestoreAtMillis = 0L
 
+        // Hantar isyarat jeda kepada ADBAutoMY dahulu supaya ia tidak hidupkan semula Wireless ADB/Shizuku
+        val pausedAdbAutoMy = AdbHelper.notifyAdbAutoMyPause(
+            context = this,
+            pauseMinutes = 30,
+            reason = "DevGuard • $targetLabel",
+            disableAdbNow = true
+        )
+
         var disabledAdb = false
         if (currentUsbAdb && AdbHelper.setAdbEnabled(this, false)) {
             disabledAdb = true
@@ -131,11 +139,12 @@ class SafeLaunchActivity : Activity() {
 
                 if ((adbAllOff && a11yAllOff && elapsed >= minWaitMs) || elapsed >= maxWaitMs) {
                     launched = true
+                    val coopTag = if (pausedAdbAutoMy) " + ADBAutoMY jeda" else ""
                     val logText = when {
-                        disabledAdb && disabledA11y -> "$targetLabel dilancar selamat → ADB & Accessibility OFF"
-                        disabledA11y -> "$targetLabel dilancar selamat → Accessibility OFF"
-                        disabledAdb -> "$targetLabel dilancar selamat → ADB OFF"
-                        else -> "$targetLabel dilancar selamat (ADB & Accessibility sedia mati)"
+                        disabledAdb && disabledA11y -> "$targetLabel dilancar selamat → ADB & Accessibility OFF$coopTag"
+                        disabledA11y -> "$targetLabel dilancar selamat → Accessibility OFF$coopTag"
+                        disabledAdb -> "$targetLabel dilancar selamat → ADB OFF$coopTag"
+                        else -> "$targetLabel dilancar selamat (ADB & Accessibility sedia mati)$coopTag"
                     }
                     prefs.appendLog(logText)
                     BankSessionMonitorService.startSession(

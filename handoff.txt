@@ -1,11 +1,11 @@
 ================================================================================
-PANDUAN HANDOFF AI — PROJEK DEVGUARD (com.muzrc.devguard)
-Pencipta: Musa Bin Sarudin
+HANDOFF PROJEK — DEVGUARD (com.muzrc.devguard)
+Pencipta: Musa Bin Sarudin (MuzRC)
 Repositori GitHub: https://github.com/MuzRC/DevGuard
 ================================================================================
 
 [ARAHAN WAJIB PENGGUNA — DILARANG DIPADAM]
-"Aq sdh install tree, ko salin struktur fail ke fail teks, nama fail teks PANDUAN_HANDOFF_AI.txt, kemudian mark struktur tu tidak boleh dipadam / diubah oleh AI kecuali jika ada file yang dipadam atau diubah.
+"Aq sdh install tree, ko salin struktur fail ke fail teks, nama fail teks PANDUAN_HANDOFF_AI.txt (kini ditukar kepada handoff.txt atas arahan pengguna), kemudian mark struktur tu tidak boleh dipadam / diubah oleh AI kecuali jika ada file yang dipadam atau diubah.
 
 1. Jana kod penuh untuk fail yang perlu diperbaiki dan simpan ke dalam folder zip sekali dengan laluan fail.
 
@@ -15,13 +15,15 @@ Repositori GitHub: https://github.com/MuzRC/DevGuard
 
 4. Bagi arahan termux git pull, rebase dan git push supaya tiada error masa push fail melalui termux.
 
-5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder download telefon.
+5. Sentiasa semak fail yang diperlukan dan minta pengguna bagi fail jika tiada dengan memberikan arahan termux salin fail ke folder berasingan di dalam folder download telefon (contohnya /sdcard/Download/semakan1/).
 
 6. Jika kerja jana fail terlalu panjang sentiasa guna cara jana berfasa dan maklumkan kepada pengguna, semasa kerja berfasa jangan jana fail dari fasa sebelumnya kecuali jika ada fail perlu diubah.
 
 7. Sentiasa rekod senarai kerja yang sdh dilaksanakan, yang sedang dilaksanakan dan yang dalam perancangan untuk dilaksanakan.
 
 8. Semak jika app aq ada butang update manual dalam app yang download update terus menerus walau skrin off dan auto install update selepas download dan elakkan install freeze.
+
+9. Rekod struktur fail yang dijana, diubah, dipadam, atau ditambah.
 
 Arahan ini dilarang dipadam."
 
@@ -33,7 +35,6 @@ Arahan ini dilarang dipadam."
 │   └── workflows
 │       └── build-apk.yml
 ├── .gitignore
-├── PANDUAN_HANDOFF_AI.txt
 ├── README.md
 ├── app
 │   ├── build.gradle.kts
@@ -83,6 +84,7 @@ Arahan ini dilarang dipadam."
 │   └── wrapper
 │       └── gradle-wrapper.properties
 ├── gradle.properties
+├── handoff.txt
 ├── settings.gradle.kts
 └── version.json
 
@@ -101,19 +103,37 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - [ROMBAKAN V2 — PILIHAN 1] Membuang sepenuhnya AccessibilityService (padam DevGuardAccessibilityService.kt & accessibility_service_config.xml) dan melaksanakan seni bina Safe Launcher + Pin Home Shortcut + Auto-ON via Usage Access + Notifikasi 1-Tap.
    - [KEMASKINI V2.1 — AUTO-PAUSE ACCESSIBILITY] Menambah kebolehan menyimpan, menjeda, dan memulihkan semula servis Accessibility sistem (seperti Dpad, MacroDroid, Link to Windows) secara automatik melalui izin WRITE_SECURE_SETTINGS (berjaya dipasang sebagai v1.0.9).
    - [PEMBAIKAN V2.2 — PIN SHORTCUT & GHOST SHORTCUT] Membaiki ralat "This shortcut already exists" pada ShortcutHelper.kt & AndroidManifest.xml (ID unik + Dynamic Shortcut sandaran); disahkan selesai oleh pengguna.
-   - [KEMASKINI V2.3 — PERKARA 8: AUTO-UPDATE LATAR BELAKANG & ANTI-FREEZE INSTALL] Mengemaskini Arahan Wajib Pengguna dengan Perkara 8 dan melaksanakan sistem kemaskini manual penuh dalam aplikasi:
-     * Tambah app/src/main/java/com/muzrc/devguard/service/UpdateDownloadService.kt: ForegroundService (dataSync) dengan PARTIAL_WAKE_LOCK & WifiLock supaya muat turun APK terus berjalan lancar walaupun skrin OFF, kawalan lencongan HTTP GitHub Releases, notifikasi progres + butang Batal, pengesahan integriti APK (saiz, magic bytes ZIP/APK, semakan PackageArchiveInfo), pelepasan kunci & pemberhentian foreground service sebelum pemasangan, serta penangguhan selamat jika skrin sedang padam/berkunci bagi mengelak install freeze.
-     * Tambah app/src/main/res/xml/file_paths.xml: Laluan FileProvider khusus untuk direktori cache/updates/.
-     * Kemaskini app/src/main/AndroidManifest.xml: Tambah izin WAKE_LOCK, FOREGROUND_SERVICE_DATA_SYNC, REQUEST_INSTALL_PACKAGES, pendaftaran UpdateDownloadService (dataSync), dan FileProvider.
-     * Kemaskini app/src/main/java/com/muzrc/devguard/util/UpdateChecker.kt: Tambah cache-busting pada version.json, semakan & pintasan izin REQUEST_INSTALL_PACKAGES, pembersihan fail APK lama, pengesahan integriti APK (verifyDownloadedApk), dan pelancar pemasang FileProvider (launchApkInstaller).
-     * Kemaskini app/src/main/java/com/muzrc/devguard/MainActivity.kt: Naik taraf kad kemaskini GitHub dengan butang 'Muat Turun & Auto-Pasang', bar progres masa nyata, butang Batal, status izin 'Pasang apl tidak dikenali', auto-lancar pemasang dengan lengah selamat 320ms anti-freeze sebaik muat turun tamat atau apabila kembali dari tetapan/skrin padam, serta pengendalian notifikasi siap pasang (onNewIntent).
-     * Kemaskini struktur tree terkunci kepada 21 direktori, 35 fail (+UpdateDownloadService.kt, +file_paths.xml).
+   - [KEMASKINI V2.3 — PERKARA 8: AUTO-UPDATE LATAR BELAKANG & ANTI-FREEZE INSTALL] Melaksanakan sistem kemaskini manual penuh dalam aplikasi melalui UpdateDownloadService.kt (ForegroundService dataSync + PARTIAL_WAKE_LOCK + WifiLock untuk muat turun skrin OFF), UpdateChecker.kt (pengesahan integriti APK + FileProvider), dan MainActivity.kt (lengah selamat 320ms anti-freeze).
+   - [KEMASKINI HANDOFF] Menukar nama fail panduan daripada PANDUAN_HANDOFF_AI.txt kepada handoff.txt dan menambah Perkara 9 (rekod perubahan struktur fail).
+   - [KEMASKINI V2.4 — KERJASAMA DEVGUARD <-> ADBAUTOMY (DIJANA DALAM ZIP)]:
+     * app/src/main/AndroidManifest.xml: Menambah <package android:name="com.muzrc.adbautomy" /> dalam <queries> untuk keterlihatan pakej Android 11+.
+     * app/src/main/java/com/muzrc/devguard/util/AdbHelper.kt: Menambah isAdbAutoMyInstalled(), openAdbAutoMyApp(), notifyAdbAutoMyPause() (broadcast com.muzrc.adbautomy.ACTION_PAUSE bersama pause_minutes=30, pause_reason, disable_adb_now=true), dan notifyAdbAutoMyResume() (broadcast com.muzrc.adbautomy.ACTION_RESUME).
+     * app/src/main/java/com/muzrc/devguard/SafeLaunchActivity.kt: Menghantar isyarat ACTION_PAUSE ke ADBAutoMY sebelum mematikan ADB & melancarkan aplikasi bank.
+     * app/src/main/java/com/muzrc/devguard/service/BankSessionMonitorService.kt: Menghantar isyarat ACTION_RESUME ke ADBAutoMY dalam restoreAndStop() apabila sesi bank tamat (auto/1-Tap/Quick Tile) supaya ADBAutoMY menyambung semula Wireless ADB & Shizuku.
+     * app/src/main/java/com/muzrc/devguard/MainActivity.kt: Menambah penunjuk status "Kerjasama ADBAutoMY" (TERHUBUNG / DIJEDA / TIADA) dan butang pintas buka ADBAutoMY dalam kad Status Sistem & Kawalan Pantas.
+     * handoff.txt: Dikemaskini lengkap dengan rekod V2.4.
 
 2. SEDANG DILAKSANAKAN:
-   - Mengekstrak DevGuard_AutoUpdate_AntiFreeze.zip ke ~/DevGuard di Termux, membuat commit/push dengan rebase ke GitHub Actions untuk membina APK baharu.
+   - Ekstrak DevGuard_V2.4_ADBAutoMY.zip ke ~/DevGuard di Termux, padam PANDUAN_HANDOFF_AI.txt jika masih wujud, dan push ke GitHub (branch main) supaya GitHub Actions membina APK V2.4 baharu.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - Memasang APK baharu daripada GitHub Releases (kali ini buat terakhir kali dari luar sebelum fungsi auto-pasang aktif pada versi seterusnya).
-   - Mengaktifkan izin 'Pasang apl tidak dikenali' (Install unknown apps) untuk DevGuard melalui butang Tetapan pada kad kemaskini.
-   - Menguji kitaran kemaskini manual dalam aplikasi pada keluaran seterusnya (termasuk ujian matikan skrin semasa muat turun berjalan dan sahkan auto-pasang berjalan lancar tanpa freeze).
+   - Mengemaskini DevGuard (melalui In-App Updater atau APK dari GitHub Releases) dan ADBAutoMY (Fasa 5) pada peranti.
+   - Ujian lapangan kitaran penuh: buka app bank melalui Safe Shortcut DevGuard -> sahkan ADBAutoMY masuk Mod Jeda automatik (Wireless ADB & Shizuku dilangkau) -> keluar app bank -> sahkan DevGuard hantar ACTION_RESUME -> ADBAutoMY aktifkan semula Wireless Debugging & hantar START ke Shizuku.
+
+================================================================================
+REKOD PERUBAHAN STRUKTUR FAIL (KEMASKINI V2.4 — KERJASAMA ADBAUTOMY)
+================================================================================
+[DITAMBAH]
+- Tiada (handoff.txt menggantikan PANDUAN_HANDOFF_AI.txt; jumlah kekal 21 direktori, 35 fail)
+
+[DIUBAH]
+- app/src/main/AndroidManifest.xml
+- app/src/main/java/com/muzrc/devguard/util/AdbHelper.kt
+- app/src/main/java/com/muzrc/devguard/SafeLaunchActivity.kt
+- app/src/main/java/com/muzrc/devguard/service/BankSessionMonitorService.kt
+- app/src/main/java/com/muzrc/devguard/MainActivity.kt
+- handoff.txt
+
+[DIPADAM]
+- PANDUAN_HANDOFF_AI.txt (jika belum dipadam sebelum ini)
 ================================================================================

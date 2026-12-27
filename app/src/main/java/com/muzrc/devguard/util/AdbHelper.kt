@@ -17,6 +17,15 @@ object AdbHelper {
 
     private const val KEY_ADB_WIFI_ENABLED = "adb_wifi_enabled"
 
+    // Protokol kerjasama DevGuard <-> ADBAutoMY
+    const val ADBAUTOMY_PACKAGE = "com.muzrc.adbautomy"
+    private const val ACTION_ADBAUTOMY_PAUSE = "com.muzrc.adbautomy.ACTION_PAUSE"
+    private const val ACTION_ADBAUTOMY_RESUME = "com.muzrc.adbautomy.ACTION_RESUME"
+    private const val EXTRA_PAUSE_MINUTES = "pause_minutes"
+    private const val EXTRA_PAUSE_REASON = "pause_reason"
+    private const val EXTRA_DISABLE_ADB_NOW = "disable_adb_now"
+    private const val DEFAULT_ADBAUTOMY_PAUSE_MINUTES = 30
+
     fun hasSecureSettingsPermission(context: Context): Boolean {
         return context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
             PackageManager.PERMISSION_GRANTED
@@ -44,6 +53,64 @@ object AdbHelper {
         } catch (_: Exception) {
             false
         }
+    }
+
+    fun isAdbAutoMyInstalled(context: Context): Boolean {
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    ADBAUTOMY_PACKAGE,
+                    PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(ADBAUTOMY_PACKAGE, 0)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    fun openAdbAutoMyApp(context: Context): Boolean {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(
+            ADBAUTOMY_PACKAGE
+        )?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        } ?: return false
+
+        return runCatching {
+            context.startActivity(launchIntent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun notifyAdbAutoMyPause(
+        context: Context,
+        pauseMinutes: Int = DEFAULT_ADBAUTOMY_PAUSE_MINUTES,
+        reason: String = "DevGuard • Sesi Bank",
+        disableAdbNow: Boolean = true
+    ): Boolean {
+        if (!isAdbAutoMyInstalled(context)) return false
+        return runCatching {
+            val intent = Intent(ACTION_ADBAUTOMY_PAUSE).apply {
+                setPackage(ADBAUTOMY_PACKAGE)
+                putExtra(EXTRA_PAUSE_MINUTES, pauseMinutes.coerceIn(1, 180))
+                putExtra(EXTRA_PAUSE_REASON, reason)
+                putExtra(EXTRA_DISABLE_ADB_NOW, disableAdbNow)
+            }
+            context.applicationContext.sendBroadcast(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun notifyAdbAutoMyResume(context: Context): Boolean {
+        if (!isAdbAutoMyInstalled(context)) return false
+        return runCatching {
+            val intent = Intent(ACTION_ADBAUTOMY_RESUME).apply {
+                setPackage(ADBAUTOMY_PACKAGE)
+            }
+            context.applicationContext.sendBroadcast(intent)
+            true
+        }.getOrDefault(false)
     }
 
     fun isAdbEnabled(context: Context): Boolean {

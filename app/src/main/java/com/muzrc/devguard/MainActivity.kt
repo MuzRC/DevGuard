@@ -193,6 +193,7 @@ private fun DevGuardDashboard(
     var devOptionsEnabled by remember { mutableStateOf(AdbHelper.isDevOptionsEnabled(context)) }
     var activeA11yNames by remember { mutableStateOf(AdbHelper.getReadableAccessibilityServiceNames(context)) }
     var hasActiveA11y by remember { mutableStateOf(AdbHelper.hasAnyActiveAccessibilityService(context)) }
+    var isAdbAutoMyInstalled by remember { mutableStateOf(AdbHelper.isAdbAutoMyInstalled(context)) }
     var hasNotifPerm by remember { mutableStateOf(hasNotificationPermission(context)) }
     var canInstallApk by remember { mutableStateOf(UpdateChecker.canRequestPackageInstalls(context)) }
 
@@ -219,6 +220,7 @@ private fun DevGuardDashboard(
         devOptionsEnabled = AdbHelper.isDevOptionsEnabled(context)
         activeA11yNames = AdbHelper.getReadableAccessibilityServiceNames(context)
         hasActiveA11y = AdbHelper.hasAnyActiveAccessibilityService(context)
+        isAdbAutoMyInstalled = AdbHelper.isAdbAutoMyInstalled(context)
         hasNotifPerm = hasNotificationPermission(context)
         canInstallApk = UpdateChecker.canRequestPackageInstalls(context)
         delaySeconds = prefs.delaySeconds
@@ -401,6 +403,7 @@ private fun DevGuardDashboard(
                     hasActiveA11y = hasActiveA11y,
                     isInBankSession = isInBankSession,
                     hasSavedA11y = hasSavedA11y,
+                    isAdbAutoMyInstalled = isAdbAutoMyInstalled,
                     hasUsagePerm = hasUsagePerm,
                     hasSecurePerm = hasSecurePerm,
                     grantCommand = AdbHelper.getGrantCommand(context),
@@ -434,6 +437,15 @@ private fun DevGuardDashboard(
                     onOpenAccessibilitySettings = { AdbHelper.openAccessibilitySettings(context) },
                     onOpenUsageAccess = { AdbHelper.openUsageAccessSettings(context) },
                     onOpenDevSettings = { AdbHelper.openDeveloperSettings(context) },
+                    onOpenAdbAutoMy = {
+                        if (!AdbHelper.openAdbAutoMyApp(context)) {
+                            Toast.makeText(
+                                context,
+                                "Aplikasi ADBAutoMY tidak ditemui pada peranti ini.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
                     onCopyAdbCommand = {
                         copyToClipboard(context, AdbHelper.getGrantCommand(context))
                         Toast.makeText(context, "Arahan ADB disalin!", Toast.LENGTH_SHORT).show()
@@ -691,6 +703,7 @@ private fun SystemStatusCard(
     hasActiveA11y: Boolean,
     isInBankSession: Boolean,
     hasSavedA11y: Boolean,
+    isAdbAutoMyInstalled: Boolean,
     hasUsagePerm: Boolean,
     hasSecurePerm: Boolean,
     grantCommand: String,
@@ -699,6 +712,7 @@ private fun SystemStatusCard(
     onOpenAccessibilitySettings: () -> Unit,
     onOpenUsageAccess: () -> Unit,
     onOpenDevSettings: () -> Unit,
+    onOpenAdbAutoMy: () -> Unit,
     onCopyAdbCommand: () -> Unit
 ) {
     Card(
@@ -921,6 +935,75 @@ private fun SystemStatusCard(
                         imageVector = Icons.Rounded.DeveloperMode,
                         contentDescription = "Buka Developer Options"
                     )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+            // Indicator 5: Kerjasama ADBAutoMY (Auto-Jeda Wireless ADB & Shizuku)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                val coopPillText = when {
+                    !isAdbAutoMyInstalled -> "TIADA"
+                    isInBankSession -> "DIJEDA"
+                    else -> "TERHUBUNG"
+                }
+                val coopColor = when {
+                    !isAdbAutoMyInstalled -> MaterialTheme.colorScheme.outline
+                    isInBankSession -> Amber400
+                    else -> Emerald400
+                }
+                val coopSubtitle = when {
+                    !isAdbAutoMyInstalled -> "Pasang ADBAutoMY untuk auto-jeda Wireless ADB & Shizuku"
+                    isInBankSession -> "Jeda dihantar — sambung balik automatik bila selesai"
+                    else -> "Auto-jeda Wireless ADB & Shizuku bila buka bank"
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    StatusIconBadge(
+                        icon = Icons.Rounded.Shield,
+                        tint = if (isAdbAutoMyInstalled) coopColor else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Kerjasama ADBAutoMY",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            StatusPill(
+                                text = coopPillText,
+                                color = coopColor
+                            )
+                        }
+                        Text(
+                            text = coopSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (isAdbAutoMyInstalled) {
+                    IconButton(onClick = onOpenAdbAutoMy) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInNew,
+                            contentDescription = "Buka ADBAutoMY",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -1351,8 +1434,10 @@ private fun GitHubUpdateCard(
             }
 
             Text(
-                text = "Versi Semasa: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n" +
-                    "Repositori: github.com/${BuildConfig.GITHUB_REPO}\n" +
+                text = "Versi Semasa: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})
+" +
+                    "Repositori: github.com/${BuildConfig.GITHUB_REPO}
+" +
                     "Dibangunkan oleh: ${BuildConfig.CREATOR_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
