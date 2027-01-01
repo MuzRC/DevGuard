@@ -109,32 +109,33 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - [KEMASKINI HANDOFF] Menukar nama fail panduan daripada PANDUAN_HANDOFF_AI.txt kepada handoff.txt dan menambah Perkara 9 (rekod perubahan struktur fail).
    - [KEMASKINI V2.4 — KERJASAMA DEVGUARD <-> ADBAUTOMY]: Menambah <package android:name="com.muzrc.adbautomy" /> dalam AndroidManifest.xml, fungsi penghantar broadcast ACTION_PAUSE & ACTION_RESUME dalam AdbHelper.kt, pencetus jeda automatik dalam SafeLaunchActivity.kt, pencetus sambung semula dalam BankSessionMonitorService.kt, serta penunjuk status "Kerjasama ADBAutoMY" (TERHUBUNG / DIJEDA / TIADA) dalam MainActivity.kt.
    - [PEMBAIKAN V2.4.1 — SINTAKS BARIS BAHARU MAINACTIVITY]: Membaiki ralat kompilasi :app:compileReleaseKotlin pada GitHubUpdateCard; berjaya dibina (v1.0.16).
-   - [ROMBAKAN UI V2.5 — FASA 1: TEMA AMOLED DARK TONAL & KIT 7 KOMPONEN WAJIB (DIJANA DALAM ZIP)]:
-     * app/src/main/java/com/muzrc/devguard/ui/theme/Color.kt: Menetapkan Design Tokens AMOLED Dark Tonal Minimalism (#000000, #0D1117, #161B22, #262C36, #00E5FF, #00E676, #FFAB00, #FF5252, #F0F6FC, #8B949E) bersama alias keserasian sementara.
-     * app/src/main/java/com/muzrc/devguard/ui/theme/Theme.kt: Mengunci tema gelap AMOLED secara kekal (elak mod cerah) serta menetapkan ikon status bar/nav bar sentiasa cerah melalui WindowCompat.
-     * app/src/main/java/com/muzrc/devguard/ui/theme/Type.kt: Mengemaskini skala tipografi kontras tinggi AMOLED.
-     * app/src/main/res/values/themes.xml: Menukar tema asas kepada Theme.Material3.Dark.NoActionBar dengan windowBackground hitam pekat (#000000) sambil mengekalkan Theme.DevGuard.Translucent untuk SafeLaunchActivity.
-     * app/src/main/java/com/muzrc/devguard/ui/components/TonalComponents.kt [BARU]: Membina 7 komponen wajib (TonalDarkCard, StatusPillBadge dengan titik denyut, SegmentedPillRow, GradientActionButton, MinimalSwitchRow, CompactStepperRow, InfoHelpIconButton) serta TonalOutlineButton & TonalIconBadge.
-     * handoff.txt: Dikemaskini dengan struktur fail baharu (22 direktori, 36 fail) & rekod Fasa 1.
+   - [ROMBAKAN UI V2.5 — FASA 1: TEMA AMOLED DARK TONAL & KIT 7 KOMPONEN WAJIB]:
+     * Mengemaskini Color.kt, Theme.kt, Type.kt, themes.xml kepada AMOLED Dark Tonal Minimalism (#000000) dan membina ui/components/TonalComponents.kt.
+   - [ROMBAKAN UI V2.5 — FASA 2: SUSUN ATUR SKRIN UTAMA 3 TAB & PROGRESSIVE DISCLOSURE (DIJANA DALAM ZIP)]:
+     * app/src/main/java/com/muzrc/devguard/MainActivity.kt:
+       - Menukar skrin skrol tunggal kepada 3 tab navigasi bawah mesra ibu jari: Utama, Aplikasi, Kemaskini (label 1 baris, kapsul aktif Electric Cyan 15%).
+       - Memindahkan Mini Log Aktiviti ke ModalBottomSheet gelap menerusi ikon jam di penjuru kanan atas.
+       - Membuang dinding teks dan memindahkan penjelasan istilah teknikal ke ikon '?' terapung (InfoHelpIconButton).
+       - Melaksanakan kad Izin Sistem auto-lipat (3/3 SEDIA) yang mengembang secara automatik hanya jika ada izin belum lengkap.
+       - Mengganti cip tempoh yang terpotong ("Serta-") dengan CompactStepperRow (- 10s +), memendekkan lencana ("AUTO SAH", "BANK", "Auto-Pause A11y") supaya sentiasa 1 baris dan tidak pecah.
+       - Mengekalkan 100% logik Safe Launcher, Auto-Pause Accessibility, Kerjasama ADBAutoMY (lencana DIJEDA berdenyut), dan sistem In-App Auto-Update skrin OFF + anti-freeze 320ms (Perkara 8).
+     * handoff.txt: Dikemaskini dengan rekod siap Fasa 2.
 
 2. SEDANG DILAKSANAKAN:
-   - Ekstrak DevGuard_V2.5_Fasa1_Tema_Komponen.zip ke ~/DevGuard dan bersedia untuk menjana Fasa 2 (MainActivity.kt).
+   - Ekstrak DevGuard_V2.5_Fasa1_Tema_Komponen.zip (jika belum) dan DevGuard_V2.5_Fasa2_MainActivity.zip ke ~/DevGuard, push ke GitHub (branch main), dan sahkan binaan GitHub Actions (assembleRelease) lulus hijau.
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - [ROMBAKAN UI V2.5 — FASA 2]: Merombak sepenuhnya MainActivity.kt menggunakan komponen TonalComponents.kt dengan bar navigasi bawah 3 tab (Utama, Aplikasi, Kemaskini), kad izin sistem auto-lipat apabila lengkap, pelaras CompactStepperRow untuk tempoh Auto-ON (elak teks 'Serta-' terpotong), lencana status 1 baris (elak 'AUTO-PASANG SAH' & 'Auto-Pause' terpotong), ikon '?' terapung menggantikan dinding teks, dan Mini Log Aktiviti di penjuru kanan atas (dialog/lembaran pantas), sambil mengekalkan penuh fungsi Safe Launcher, Auto-Pause Accessibility, Kerjasama ADBAutoMY, dan In-App Auto-Update (Perkara 8).
-   - Ujian visual APK pada Tinydroid & ujian lapangan penuh kerjasama DevGuard <-> ADBAutoMY pada peranti Realme 9i.
+   - Semakan visual APK UI V2.5 (AMOLED Dark Tonal 3 tab) pada Tinydroid dan peranti Realme 9i.
+   - Ujian lapangan kitaran penuh kerjasama DevGuard <-> ADBAutoMY: buka app bank melalui Safe Shortcut -> sahkan ADBAutoMY masuk Mod Jeda automatik -> keluar app bank -> sahkan ACTION_RESUME memulihkan Wireless Debugging & Shizuku.
 
 ================================================================================
-REKOD PERUBAHAN STRUKTUR FAIL (ROMBAKAN UI V2.5 — FASA 1)
+REKOD PERUBAHAN STRUKTUR FAIL (ROMBAKAN UI V2.5 — FASA 2)
 ================================================================================
 [DITAMBAH]
-- app/src/main/java/com/muzrc/devguard/ui/components/TonalComponents.kt
+- Tiada (jumlah struktur terkunci kekal 22 direktori, 36 fail)
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/devguard/ui/theme/Color.kt
-- app/src/main/java/com/muzrc/devguard/ui/theme/Theme.kt
-- app/src/main/java/com/muzrc/devguard/ui/theme/Type.kt
-- app/src/main/res/values/themes.xml
+- app/src/main/java/com/muzrc/devguard/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]
