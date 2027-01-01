@@ -1,10 +1,10 @@
 {
-  "versionCode": 16,
-  "versionName": "1.0.16",
-  "latestVersion": "1.0.16",
-  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.16/DevGuard-v1.0.16-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.16/DevGuard-v1.0.16-signed.apk",
-  "size": 2478422,
-  "releaseNotes": "- Memperkenalkan ciri kerjasama baharu dengan ADBAutoMY yang membolehkan fungsi jeda dan sambung semula automatik berserta paparan status yang lebih kemas.\n- Memperbaiki kestabilan aplikasi agar paparan utama berfungsi dengan lebih lancar tanpa ralat.\n- Menambah baik pengalaman pengguna semasa menggunakan fungsi pelancaran selamat dan pemantauan sesi perbankan.",
-  "updatedAt": "2026-12-27"
+  "versionCode": 18,
+  "versionName": "1.0.18",
+  "latestVersion": "1.0.18",
+  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.18/DevGuard-v1.0.18-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.18/DevGuard-v1.0.18-signed.apk",
+  "size": 2465614,
+  "releaseNotes": "- Memperkenalkan reka bentuk antara muka baharu (UI V2.5 Fasa 1) untuk paparan yang lebih moden dan selesa.\n- Menambahkan pilihan tema Gelap AMOLED (AMOLED Dark Tonal) untuk menjimatkan penggunaan bateri dan selesa pada mata.\n- Peningkatan visual dan komponen warna yang lebih seragam di seluruh aplikasi.",
+  "updatedAt": "2027-01-01"
 }
