@@ -1,10 +1,10 @@
 {
-  "versionCode": 18,
-  "versionName": "1.0.18",
-  "latestVersion": "1.0.18",
-  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.18/DevGuard-v1.0.18-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.18/DevGuard-v1.0.18-signed.apk",
-  "size": 2465614,
-  "releaseNotes": "- Memperkenalkan reka bentuk antara muka baharu (UI V2.5 Fasa 1) untuk paparan yang lebih moden dan selesa.\n- Menambahkan pilihan tema Gelap AMOLED (AMOLED Dark Tonal) untuk menjimatkan penggunaan bateri dan selesa pada mata.\n- Peningkatan visual dan komponen warna yang lebih seragam di seluruh aplikasi.",
+  "versionCode": 20,
+  "versionName": "1.0.20",
+  "latestVersion": "1.0.20",
+  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.20/DevGuard-v1.0.20-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.20/DevGuard-v1.0.20-signed.apk",
+  "size": 2539342,
+  "releaseNotes": "- Reka bentuk antara muka baharu (AMOLED Dark Tonal) yang lebih selesa untuk skrin gelap dan penjimatan bateri.\n- Susun atur 3 tab yang lebih kemas dan mudah untuk dinavigasi.\n- Paparan maklumat kini lebih teratur supaya tidak membebankan pandangan anda.",
   "updatedAt": "2027-01-01"
 }
