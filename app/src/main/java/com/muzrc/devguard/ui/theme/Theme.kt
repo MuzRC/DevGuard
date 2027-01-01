@@ -1,61 +1,63 @@
 package com.muzrc.devguard.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.app.Activity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Sky400,
-    onPrimary = Slate950,
-    primaryContainer = Color(0xFF0C4A6E),
-    onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = Emerald400,
-    onSecondary = Slate950,
-    tertiary = Amber400,
-    onTertiary = Slate950,
-    background = Slate950,
-    onBackground = Slate100,
-    surface = Slate900,
-    onSurface = Slate100,
-    surfaceVariant = Slate800,
-    onSurfaceVariant = Slate400,
-    outline = Slate700,
-    error = Rose400,
-    onError = Slate950
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Sky700,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0F2FE),
-    onPrimaryContainer = Color(0xFF0C4A6E),
-    secondary = Emerald600,
-    onSecondary = Color.White,
-    tertiary = Amber600,
-    onTertiary = Color.White,
-    background = Slate50,
-    onBackground = Slate900,
-    surface = Color.White,
-    onSurface = Slate900,
-    surfaceVariant = Slate100,
-    onSurfaceVariant = Slate700,
-    outline = Slate200,
-    error = Rose600,
-    onError = Color.White
+private val AmoledDarkColorScheme = darkColorScheme(
+    primary = AccentPrimary,
+    onPrimary = AmoledBlack,
+    primaryContainer = Color(0xFF0A2430),
+    onPrimaryContainer = TextPrimary,
+    secondary = SemanticSuccess,
+    onSecondary = AmoledBlack,
+    secondaryContainer = Color(0xFF0A291C),
+    onSecondaryContainer = TextPrimary,
+    tertiary = SemanticWarning,
+    onTertiary = AmoledBlack,
+    tertiaryContainer = Color(0xFF2E2208),
+    onTertiaryContainer = TextPrimary,
+    background = AmoledBlack,
+    onBackground = TextPrimary,
+    surface = SurfaceDark,
+    onSurface = TextPrimary,
+    surfaceVariant = SurfaceElevated,
+    onSurfaceVariant = TextSecondary,
+    surfaceContainerLowest = AmoledBlack,
+    surfaceContainerLow = SurfaceDark,
+    surfaceContainer = SurfaceDark,
+    surfaceContainerHigh = SurfaceElevated,
+    surfaceContainerHighest = Color(0xFF1F2630),
+    outline = OutlineDark,
+    outlineVariant = Color(0xFF1C2128),
+    error = SemanticDanger,
+    onError = AmoledBlack,
+    errorContainer = Color(0xFF2E1115),
+    onErrorContainer = TextPrimary
 )
 
 @Composable
 fun DevGuardTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = false
+            insetsController.isAppearanceLightNavigationBars = false
+        }
+    }
 
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = AmoledDarkColorScheme,
         typography = DevGuardTypography,
         content = content
     )

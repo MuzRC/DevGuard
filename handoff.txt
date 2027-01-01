@@ -55,6 +55,8 @@ Arahan ini dilarang dipadam."
 │           │               │   ├── DevGuardTileService.kt
 │           │               │   └── UpdateDownloadService.kt
 │           │               ├── ui
+│           │               │   ├── components
+│           │               │   │   └── TonalComponents.kt
 │           │               │   └── theme
 │           │               │       ├── Color.kt
 │           │               │       ├── Theme.kt
@@ -88,7 +90,7 @@ Arahan ini dilarang dipadam."
 ├── settings.gradle.kts
 └── version.json
 
-21 directories, 35 files
+22 directories, 36 files
 
 ================================================================================
 REKOD STATUS KERJA PROJEK DEVGUARD
@@ -106,25 +108,33 @@ REKOD STATUS KERJA PROJEK DEVGUARD
    - [KEMASKINI V2.3 — PERKARA 8: AUTO-UPDATE LATAR BELAKANG & ANTI-FREEZE INSTALL] Melaksanakan sistem kemaskini manual penuh dalam aplikasi melalui UpdateDownloadService.kt (ForegroundService dataSync + PARTIAL_WAKE_LOCK + WifiLock untuk muat turun skrin OFF), UpdateChecker.kt (pengesahan integriti APK + FileProvider), dan MainActivity.kt (lengah selamat 320ms anti-freeze).
    - [KEMASKINI HANDOFF] Menukar nama fail panduan daripada PANDUAN_HANDOFF_AI.txt kepada handoff.txt dan menambah Perkara 9 (rekod perubahan struktur fail).
    - [KEMASKINI V2.4 — KERJASAMA DEVGUARD <-> ADBAUTOMY]: Menambah <package android:name="com.muzrc.adbautomy" /> dalam AndroidManifest.xml, fungsi penghantar broadcast ACTION_PAUSE & ACTION_RESUME dalam AdbHelper.kt, pencetus jeda automatik dalam SafeLaunchActivity.kt, pencetus sambung semula dalam BankSessionMonitorService.kt, serta penunjuk status "Kerjasama ADBAutoMY" (TERHUBUNG / DIJEDA / TIADA) dalam MainActivity.kt.
-   - [PEMBAIKAN V2.4.1 — SINTAKS BARIS BAHARU MAINACTIVITY (DIJANA DALAM ZIP)]:
-     * app/src/main/java/com/muzrc/devguard/MainActivity.kt: Membaiki ralat kompilasi :app:compileReleaseKotlin pada baris 1436–1440 (GitHubUpdateCard) dengan memulihkan aksara \n yang sah dalam rentetan teks maklumat versi tanpa menjejaskan kerjasama ADBAutoMY atau In-App Updater (Perkara 8).
-     * handoff.txt: Dikemaskini dengan rekod pembaikan V2.4.1.
+   - [PEMBAIKAN V2.4.1 — SINTAKS BARIS BAHARU MAINACTIVITY]: Membaiki ralat kompilasi :app:compileReleaseKotlin pada GitHubUpdateCard; berjaya dibina (v1.0.16).
+   - [ROMBAKAN UI V2.5 — FASA 1: TEMA AMOLED DARK TONAL & KIT 7 KOMPONEN WAJIB (DIJANA DALAM ZIP)]:
+     * app/src/main/java/com/muzrc/devguard/ui/theme/Color.kt: Menetapkan Design Tokens AMOLED Dark Tonal Minimalism (#000000, #0D1117, #161B22, #262C36, #00E5FF, #00E676, #FFAB00, #FF5252, #F0F6FC, #8B949E) bersama alias keserasian sementara.
+     * app/src/main/java/com/muzrc/devguard/ui/theme/Theme.kt: Mengunci tema gelap AMOLED secara kekal (elak mod cerah) serta menetapkan ikon status bar/nav bar sentiasa cerah melalui WindowCompat.
+     * app/src/main/java/com/muzrc/devguard/ui/theme/Type.kt: Mengemaskini skala tipografi kontras tinggi AMOLED.
+     * app/src/main/res/values/themes.xml: Menukar tema asas kepada Theme.Material3.Dark.NoActionBar dengan windowBackground hitam pekat (#000000) sambil mengekalkan Theme.DevGuard.Translucent untuk SafeLaunchActivity.
+     * app/src/main/java/com/muzrc/devguard/ui/components/TonalComponents.kt [BARU]: Membina 7 komponen wajib (TonalDarkCard, StatusPillBadge dengan titik denyut, SegmentedPillRow, GradientActionButton, MinimalSwitchRow, CompactStepperRow, InfoHelpIconButton) serta TonalOutlineButton & TonalIconBadge.
+     * handoff.txt: Dikemaskini dengan struktur fail baharu (22 direktori, 36 fail) & rekod Fasa 1.
 
 2. SEDANG DILAKSANAKAN:
-   - Ekstrak DevGuard_V2.4.1_Fix.zip ke ~/DevGuard di Termux, push ke GitHub (branch main), dan sahkan binaan GitHub Actions (assembleRelease) lulus hijau.
+   - Ekstrak DevGuard_V2.5_Fasa1_Tema_Komponen.zip ke ~/DevGuard dan bersedia untuk menjana Fasa 2 (MainActivity.kt).
 
 3. DALAM PERANCANGAN UNTUK DILAKSANAKAN:
-   - Mengemaskini DevGuard (melalui In-App Updater atau APK dari GitHub Releases) dan ADBAutoMY (Fasa 5) pada peranti.
-   - Ujian lapangan kitaran penuh: buka app bank melalui Safe Shortcut DevGuard -> sahkan ADBAutoMY masuk Mod Jeda automatik (Wireless ADB & Shizuku dilangkau) -> keluar app bank -> sahkan DevGuard hantar ACTION_RESUME -> ADBAutoMY aktifkan semula Wireless Debugging & hantar START ke Shizuku.
+   - [ROMBAKAN UI V2.5 — FASA 2]: Merombak sepenuhnya MainActivity.kt menggunakan komponen TonalComponents.kt dengan bar navigasi bawah 3 tab (Utama, Aplikasi, Kemaskini), kad izin sistem auto-lipat apabila lengkap, pelaras CompactStepperRow untuk tempoh Auto-ON (elak teks 'Serta-' terpotong), lencana status 1 baris (elak 'AUTO-PASANG SAH' & 'Auto-Pause' terpotong), ikon '?' terapung menggantikan dinding teks, dan Mini Log Aktiviti di penjuru kanan atas (dialog/lembaran pantas), sambil mengekalkan penuh fungsi Safe Launcher, Auto-Pause Accessibility, Kerjasama ADBAutoMY, dan In-App Auto-Update (Perkara 8).
+   - Ujian visual APK pada Tinydroid & ujian lapangan penuh kerjasama DevGuard <-> ADBAutoMY pada peranti Realme 9i.
 
 ================================================================================
-REKOD PERUBAHAN STRUKTUR FAIL (PEMBAIKAN V2.4.1 — FIX SINTAKS MAINACTIVITY)
+REKOD PERUBAHAN STRUKTUR FAIL (ROMBAKAN UI V2.5 — FASA 1)
 ================================================================================
 [DITAMBAH]
-- Tiada (jumlah struktur terkunci kekal 21 direktori, 35 fail)
+- app/src/main/java/com/muzrc/devguard/ui/components/TonalComponents.kt
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/devguard/MainActivity.kt
+- app/src/main/java/com/muzrc/devguard/ui/theme/Color.kt
+- app/src/main/java/com/muzrc/devguard/ui/theme/Theme.kt
+- app/src/main/java/com/muzrc/devguard/ui/theme/Type.kt
+- app/src/main/res/values/themes.xml
 - handoff.txt
 
 [DIPADAM]
