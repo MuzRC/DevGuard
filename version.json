@@ -1,10 +1,10 @@
 {
-  "versionCode": 20,
-  "versionName": "1.0.20",
-  "latestVersion": "1.0.20",
-  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.20/DevGuard-v1.0.20-signed.apk",
-  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.20/DevGuard-v1.0.20-signed.apk",
+  "versionCode": 22,
+  "versionName": "1.0.22",
+  "latestVersion": "1.0.22",
+  "apkUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.22/DevGuard-v1.0.22-signed.apk",
+  "downloadUrl": "https://github.com/MuzRC/DevGuard/releases/download/v1.0.22/DevGuard-v1.0.22-signed.apk",
   "size": 2539342,
-  "releaseNotes": "- Reka bentuk antara muka baharu (AMOLED Dark Tonal) yang lebih selesa untuk skrin gelap dan penjimatan bateri.\n- Susun atur 3 tab yang lebih kemas dan mudah untuk dinavigasi.\n- Paparan maklumat kini lebih teratur supaya tidak membebankan pandangan anda.",
-  "updatedAt": "2027-01-01"
+  "releaseNotes": "- Pengesanan aplikasi yang lebih pantas dan tepat.",
+  "updatedAt": "2027-01-02"
 }
